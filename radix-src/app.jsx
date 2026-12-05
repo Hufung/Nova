@@ -1,0 +1,377 @@
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  Theme, Button, IconButton, TextField, TextArea, Switch, Tabs, Dialog, DropdownMenu,
+  Tooltip, Card, Badge, ScrollArea, Separator, Select, Kbd, Flex, Box, Heading, Text,
+  Callout, Strong, Em, Link, IconButton as IB, Section, Spinner, AlertDialog
+} from '@radix-ui/themes';
+import '@radix-ui/themes/styles.css';
+import './nova.css';
+import { Core } from './core-bridge';
+
+/* ---------- helpers ---------- */
+const SLASH = [
+  ['text','Text','T','Plain paragraph'], ['heading1','Heading 1','H1','Big section heading'],
+  ['heading2','Heading 2','H2','Medium heading'], ['heading3','Heading 3','H3','Small heading'],
+  ['todo','To-do','☑','Track tasks with checkbox'], ['bullet','Bulleted list','•','Simple bullets'],
+  ['numbered','Numbered list','1.','Ordered items'], ['quote','Quote','❞','Capture a quotation'],
+  ['code','Code','</>','Monospace code block'], ['callout','Callout','💡','Highlighted note'],
+  ['divider','Divider','—','Visual separator'], ['table','Table','▦','Simple table block'],
+  ['image','Image','🖼','Embed an image URL']
+];
+const ICONS = ['📄','📝','📚','🧪','🎯','💡','🔥','⭐','🧠','📊','🎨','🚀','🏠','📌','🧭','🛠️','🎵','🧩'];
+const KEY = 'nova-workspace-v1';
+
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s?.pages?.length) { s.settings ||= {theme:'light'}; return s; } } } catch {}
+  return Core.createInitial();
+}
+function escHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function download(name, text, type='text/plain') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- icons (inline SVG, no deps) ---------- */
+const SVG = {
+  search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>,
+  home: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>,
+  inbox: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 4h16v16H4z"/><path d="M4 14h5l2 3h2l2-3h5"/></svg>,
+  settings: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.08a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.88 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.08a1.7 1.7 0 0 0 1.56-1.1 1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.88.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.08a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.88V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.08a1.7 1.7 0 0 0-1.52 1z"/></svg>,
+  plus: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>,
+  star: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.6 6.5 20.3l1-6.2L3 9.7l6.2-.9z"/></svg>,
+  trash: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg>,
+  chevron: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 6 6 6-6 6"/></svg>,
+  download: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>,
+  menu: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>,
+  drag: <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>,
+  sun: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>,
+  moon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>,
+  more: <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>,
+};
+
+/* ---------- sidebar ---------- */
+function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, collapsed, onCollapse, onNav, nav, mobileOpen, onCloseMobile, toast }) {
+  const [expanded, setExpanded] = useState({});
+  const roots = state.pages.filter(p => !p.parentId);
+  const favs = state.pages.filter(p => p.favorite);
+  const navBtn = (key, label, icon, kbd) => (
+    <button key={key} className={`nv-navitem ${nav===key?'active':''}`} onClick={() => { onNav(key); onCloseMobile(); }}>
+      <span className="nv-navico">{icon}</span><span>{label}</span>{kbd && <Kbd size="1" className="nv-kbd">{kbd}</Kbd>}
+    </button>
+  );
+  function row(p, depth) {
+    const kids = state.pages.filter(x => x.parentId === p.id);
+    const open = expanded[p.id] !== false;
+    return <React.Fragment key={p.id}>
+      <div className={`nv-treeitem ${activeId===p.id?'active':''}`} style={{paddingLeft: 10 + depth*14}}
+           onClick={() => { onOpen(p.id); onCloseMobile(); }}
+           onContextMenu={e => { e.preventDefault(); if (confirm(`Delete "${p.title||'Untitled'}" and sub-pages?`)) onDelete(p.id); }}>
+        <button className="nv-twist" onClick={e => { e.stopPropagation(); setExpanded(x => ({...x,[p.id]:!open})); }}>{kids.length ? (open?'▾':'▸') : ''}</button>
+        <span className="nv-emoji">{p.icon||'📄'}</span>
+        <span className="nv-tlabel">{p.title||'Untitled'}</span>
+        <Tooltip content="Add sub-page"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onNew(p.id); }}>＋</button></Tooltip>
+        <Tooltip content="Favorite"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onFav(p.id); }}>{p.favorite?'★':'☆'}</button></Tooltip>
+      </div>
+      {kids.length && open && kids.map(c => row(c, depth+1))}
+    </React.Fragment>;
+  }
+  return <>
+    {(mobileOpen) && <div className="nv-overlay" onClick={onCloseMobile}/>}
+    <aside className={`nv-sidebar ${collapsed?'collapsed':''} ${mobileOpen?'mobile-open':''}`}>
+      <Flex align="center" gap="2" className="nv-sidehead">
+        <div className="nv-wsavatar">N</div>
+        <Box flex="1"><Text weight="bold" size="2">Nova Workspace</Text><Text size="1" color="gray" as="p" style={{margin:0}}>local-first</Text></Box>
+        <Tooltip content="Collapse sidebar"><IconButton variant="ghost" size="1" onClick={onCollapse}>«</IconButton></Tooltip>
+      </Flex>
+      <nav className="nv-nav">
+        {navBtn('search','Search',SVG.search,'⌘K')}
+        {navBtn('home','Home',SVG.home)}
+        {navBtn('inbox','Inbox',SVG.inbox)}
+      </nav>
+      <ScrollArea className="nv-sidelists">
+        <div className="nv-seclabel">FAVORITES</div>
+        {favs.length ? favs.map(p => row(p,0)) : <Text size="1" color="gray" className="nv-empty">none yet</Text>}
+        <Separator size="4" my="3"/>
+        <Flex align="center" justify="between"><div className="nv-seclabel">PRIVATE</div>
+          <Tooltip content="New page"><IconButton size="1" variant="ghost" onClick={() => onNew(null)}>{SVG.plus}</IconButton></Tooltip>
+        </Flex>
+        {roots.map(p => row(p,0))}
+      </ScrollArea>
+      <div className="nv-sidefoot">
+        {navBtn('settings','Settings',SVG.settings)}
+        <button className="nv-navitem" onClick={() => { download('nova-workspace.md', Core.toMarkdown(state),'text/markdown'); toast('Markdown exported'); }}>
+          <span className="nv-navico">{SVG.download}</span><span>Export</span>
+        </button>
+      </div>
+    </aside>
+  </>;
+}
+
+/* ---------- block ---------- */
+function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, children }) {
+  const ref = useRef(null);
+  useEffect(() => { if (block._focus && ref.current) { ref.current.focus(); onChange(block.id,{_focus:false},true); } }, [block._focus]);
+  const type = block.type;
+  const handleStyle = {
+    text:{minHeight:'1.5em'}, heading1:{fontSize:30,fontWeight:700,lineHeight:1.25,marginTop:16},
+    heading2:{fontSize:24,fontWeight:650,lineHeight:1.3,marginTop:12}, heading3:{fontSize:19,fontWeight:650,marginTop:8},
+    quote:{borderLeft:'3px solid var(--gray-8)',paddingLeft:14,color:'var(--gray-11)',fontStyle:'italic'},
+    code:{fontFamily:'ui-monospace,Menlo,monospace',fontSize:14,background:'var(--gray-2)',padding:12,borderRadius:6,whiteSpace:'pre-wrap'},
+    callout:{background:'var(--accent-2)',padding:12,borderRadius:6}, divider:{display:'none'}
+  }[type] || {};
+  if (type === 'divider') return <div className="nv-block" data-id={block.id}><Separator size="4" my="4"/></div>;
+  return <div className={`nv-block ${block.checked?'checked':''}`} data-id={block.id}>
+    <div className="nv-handle">
+      <Tooltip content="Add block below"><button onClick={() => onAction('add',block.id)}>＋</button></Tooltip>
+      <Tooltip content="Move down"><button onClick={() => onAction('drag',block.id)}>{SVG.drag}</button></Tooltip>
+      <Tooltip content="Indent (Tab)"><button onClick={() => onAction('indent',block.id)}>⌄</button></Tooltip>
+      <Tooltip content="Outdent (Shift+Tab)"><button onClick={() => onAction('outdent',block.id)}>⌃</button></Tooltip>
+      <Tooltip content="Delete"><button onClick={() => onAction('delete',block.id)}>{SVG.trash}</button></Tooltip>
+    </div>
+    {type==='todo' && <input type="checkbox" checked={!!block.checked} onChange={e => onChange(block.id,{checked:e.target.checked})}/>}
+    {(type==='bullet'||type==='numbered') && <span className="nv-bullet">{type==='bullet'?'•':'1.'}</span>}
+    {type==='callout' && <span style={{marginRight:6}}>💡</span>}
+    <div ref={ref} contentEditable suppressContentEditableWarning spellCheck={false}
+      className="nv-blockcontent" style={handleStyle}
+      data-placeholder={type==='text'?"Type '/' for commands":''}
+      onInput={e => onChange(block.id,{text:e.currentTarget.innerText.replace(/\n$/,'')})}
+      onKeyDown={e => onKey(e,block.id,ref.current)}>{block.text}</div>
+    {children}
+  </div>;
+}
+
+/* ---------- editor ---------- */
+function Editor({ state, page, onPatchPage, onBlockChange, onBlockKey, onBlockAction, onSlash, slashPos, onSlashPick, onTitleKey, toast }) {
+  const titleRef = useRef(null);
+  useEffect(() => { if (titleRef.current && titleRef.current.innerText !== (page.title||'')) titleRef.current.innerText = page.title||''; }, [page.id, page.title]);
+  const [iconDialog, setIconDialog] = useState(false);
+  function renderBlocks(list) {
+    return list.map(b => <React.Fragment key={b.id}>
+      <BlockView block={b} pageId={page.id} state={state} onChange={onBlockChange} onKey={onBlockKey}
+        onAction={onBlockAction}>{b.children?.length ? <div className="nv-children">{renderBlocks(b.children)}</div> : null}</BlockView>
+    </React.Fragment>);
+  }
+  return <div className="nv-pagewrap">
+    <Dialog.Root open={iconDialog} onOpenChange={setIconDialog}>
+      <Dialog.Trigger><button className="nv-pageicon">{page.icon||'📄'}</button></Dialog.Trigger>
+      <Dialog.Content className="nv-dialog"><Dialog.Title>Change page icon</Dialog.Title>
+        <div className="nv-icon-grid">{ICONS.map(i => <button key={i} onClick={() => { onPatchPage({icon:i}); setIconDialog(false); }}>{i}</button>)}</div>
+        <Dialog.Close><Button variant="soft">Close</Button></Dialog.Close>
+      </Dialog.Content>
+    </Dialog.Root>
+    <h1 ref={titleRef} className="nv-title" contentEditable suppressContentEditableWarning spellCheck={false}
+      data-placeholder="Untitled" onInput={e => onPatchPage({title:e.currentTarget.innerText.replace(/\n$/,'')})}
+      onKeyDown={onTitleKey}/>
+    <div className="nv-blocks">{renderBlocks(page.blocks)}</div>
+    <button className="nv-addblock" onClick={() => onBlockAction('addEnd',null)}>＋ Click to add a block</button>
+    {slashPos && <SlashMenu pos={slashPos} onPick={onSlashPick}/>}
+  </div>;
+}
+function SlashMenu({ pos, onPick }) {
+  const [q, setQ] = useState(''); const [sel, setSel] = useState(0);
+  const list = SLASH.filter(s => (s[1]+s[2]).toLowerCase().includes(q.toLowerCase()));
+  return <div className="nv-slash" style={{left:pos.x, top:pos.y}}>
+    <input autoFocus value={q} onChange={e => { setQ(e.target.value); setSel(0); }}
+      placeholder="Type a command…" onKeyDown={e => {
+        if(e.key==='ArrowDown'){e.preventDefault();setSel(s=>Math.min(list.length-1,s+1));}
+        else if(e.key==='ArrowUp'){e.preventDefault();setSel(s=>Math.max(0,s-1));}
+        else if(e.key==='Enter'){e.preventDefault();if(list[sel])onPick(list[sel][0]);}
+        else if(e.key==='Escape'){e.preventDefault();onPick(null);}
+      }}/>
+    <ScrollArea className="nv-slashlist">
+      {list.map((s,i) => <button key={s[0]} className={i===sel?'sel':''} onMouseDown={e => {e.preventDefault();onPick(s[0]);}} onMouseEnter={()=>setSel(i)}>
+        <span className="nv-slasico">{s[2]}</span><span><Strong>{s[1]}</Strong><Text as="div" size="1" color="gray">{s[3]}</Text></span>
+      </button>)}
+      {!list.length && <Text size="2" color="gray" as="p" style={{padding:10}}>No block found</Text>}
+    </ScrollArea>
+  </div>;
+}
+
+/* ---------- views ---------- */
+function HomeView({ state, onOpen }) {
+  const pages = [...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt);
+  return <div className="nv-pagewrap"><Heading size="7" mb="1">Home</Heading><Text color="gray">All your pages, on this device.</Text>
+    <div className="nv-cards">{pages.map(p => <Card key={p.id} variant="outline" className="nv-card" onClick={()=>onOpen(p.id)}>
+      <div className="nv-cardico">{p.icon||'📄'}</div><Heading size="4" truncate>{p.title||'Untitled'}</Heading>
+      <Text size="1" color="gray">{new Date(p.updatedAt).toLocaleDateString()}</Text>
+    </Card>)}</div>
+  </div>;
+}
+function SearchView({ state, onOpen }) {
+  const [q,setQ] = useState(''); const results = useMemo(()=>Core.search(state,q),[state,q]);
+  return <div className="nv-pagewrap"><Heading size="7" mb="4">Search</Heading>
+    <TextField.Root size="3" placeholder="Search pages and blocks…" value={q} onChange={e=>setQ(e.target.value)}>
+      <TextField.Slot>{SVG.search}</TextField.Slot></TextField.Root>
+    {q && !results.length && <Callout.Root color="gray" mt="4"><Callout.Text>No results for “{q}”</Callout.Text></Callout.Root>}
+    {results.map(r => <Box key={r.page.id} mt="5">
+      <Heading size="2" color="gray" mb="2">{r.page.icon} {r.page.title}</Heading>
+      {r.titleHit && <button className="nv-res" onClick={()=>onOpen(r.page.id)}><span>📄</span> Page title</button>}
+      {r.blocks.map((b,i)=><button key={i} className="nv-res" onClick={()=>onOpen(r.page.id)}><span>≡</span> <Text color="gray" truncate>{b.text}</Text></button>)}
+    </Box>)}
+  </div>;
+}
+function SettingsView({ state, onTheme, onImport, onExport, onReset }) {
+  const [confirmReset,setConfirmReset]=useState(false);
+  return <div className="nv-pagewrap"><Heading size="7" mb="5">Settings</Heading>
+    <Flex align="center" gap="5" mb="5"><Text weight="bold" style={{width:100}}>Theme</Text>
+      <SegmentedControl value={state.settings.theme||'light'} onChange={onTheme}/></Flex>
+    <Flex align="center" gap="5" mb="5"><Text weight="bold" style={{width:100}}>Data</Text>
+      <Flex gap="2" wrap="wrap"><Button variant="soft" onClick={onImport}>Import Markdown</Button>
+        <Button variant="soft" onClick={onExport}>Export Markdown</Button>
+        <Button color="red" variant="soft" onClick={()=>setConfirmReset(true)}>Reset workspace</Button></Flex></Flex>
+    <Callout.Root color="blue"><Callout.Icon>{SVG.home}</Callout.Icon><Callout.Text>
+      <Strong>Nova</Strong> keeps data in this browser's localStorage. No account, no server, no telemetry.
+    </Callout.Text></Callout.Root>
+    <AlertDialog.Root open={confirmReset} onOpenChange={setConfirmReset}>
+      <AlertDialog.Content className="nv-dialog"><AlertDialog.Title>Reset workspace?</AlertDialog.Title>
+        <AlertDialog.Description size="2">All pages will be deleted. This cannot be undone.</AlertDialog.Description>
+        <Flex gap="3" mt="4" justify="end"><AlertDialog.Cancel><Button variant="soft">Cancel</Button></AlertDialog.Cancel>
+          <AlertDialog.Action><Button color="red" onClick={onReset}>Reset</Button></AlertDialog.Action></Flex>
+      </AlertDialog.Content>
+    </AlertDialog.Root>
+  </div>;
+}
+function SegmentedControl({value,onChange}) {
+  return <div className="nv-seg">
+    <button className={value==='light'?'active':''} onClick={()=>onChange('light')}>{SVG.sun} Light</button>
+    <button className={value==='dark'?'active':''} onClick={()=>onChange('dark')}>{SVG.moon} Dark</button>
+  </div>;
+}
+function InboxView(){ return <div className="nv-pagewrap"><Heading size="7" mb="2">Inbox</Heading><Text color="gray">Nothing new — your workspace is local and quiet.</Text></div>; }
+
+/* ---------- app ---------- */
+function App() {
+  const [state,setState] = useState(load);
+  const [nav,setNav] = useState('editor');
+  const [collapsed,setCollapsed] = useState(false);
+  const [mobileOpen,setMobileOpen] = useState(false);
+  const [slashPos,setSlashPos] = useState(null);
+  const [toastMsg,setToastMsg] = useState('');
+  const saveTimer = useRef(null), slashRef = useRef(null), fileRef = useRef(null);
+  const page = state.pages.find(p=>p.id===state.activeId) || state.pages[0];
+
+  const commit = useCallback(updater => {
+    setState(prev => {
+      const copy = { ...prev, pages: prev.pages.map(p=>({...p, blocks:p.blocks.map(b=>({...b}))})) };
+      updater(copy);
+      return copy;
+    });
+  },[]);
+  useEffect(() => {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(()=>{ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch{ toast('Storage full'); } },200);
+    return ()=>clearTimeout(saveTimer.current);
+  },[state]);
+  const toast = useCallback(m=>{ setToastMsg(m); setTimeout(()=>setToastMsg(''),2200); },[]);
+  const openPage = useCallback(id => { commit(s=>{s.activeId=id;}); setNav('editor'); },[commit]);
+  const newPage = useCallback(parentId => {
+    const p = Core.newPage('Untitled',parentId);
+    commit(s=>{ s.pages.push(p); s.activeId=p.id; });
+    setNav('editor'); toast('New page created');
+  },[commit,toast]);
+  const delPage = useCallback(id => { commit(s=>{ Core.deletePage(s,id); }); toast('Page deleted'); },[commit,toast]);
+  const favPage = useCallback(id => commit(s=>{ const p=s.pages.find(x=>x.id===id); if(p)p.favorite=!p.favorite; }),[commit]);
+  const patchPage = useCallback(patch => commit(s=>{ const p=s.pages.find(x=>x.id===s.activeId); if(p){Object.assign(p,patch);p.updatedAt=Date.now();} }),[commit]);
+  const changeBlock = useCallback((id,patch,silent) => commit(s=>{ const p=s.pages.find(x=>x.id===s.activeId); if(p&&Core.updateBlock(s,p.id,id,patch))p.updatedAt=Date.now(); }),[commit]);
+  const focusBlock = useCallback(id => setTimeout(()=>{ const el=document.querySelector(`#root [data-id="${id}"] [contenteditable]`); if(el)el.focus(); },40),[]);
+  const blockAction = useCallback((action,id) => {
+    if(!page)return;
+    if(action==='addEnd'){ const b=Core.newBlock('text',''); commit(s=>{const p=s.pages.find(x=>x.id===s.activeId);p.blocks.push(b);}); focusBlock(b.id); }
+    else if(action==='add'){ const b=Core.addBlock({pages:[page]},page.id,'text','',id); commit(s=>{const p=s.pages.find(x=>x.id===s.activeId); const at=p.blocks.findIndex(x=>x.id===id); p.blocks.splice(at+1,0,b);}); focusBlock(b.id); }
+    else if(action==='delete'){ commit(s=>{Core.removeBlock(s,s.activeId,id);}); }
+    else if(action==='indent'||action==='outdent'){ commit(s=>{Core.indentBlock(s,s.activeId,id,action==='indent'?1:-1);}); focusBlock(id); }
+    else if(action==='drag'){ commit(s=>{Core.moveBlock(s,s.activeId,id,1);}); focusBlock(id); }
+  },[page,commit,focusBlock]);
+  const onBlockKey = useCallback((e,id,el) => {
+    if(slashPos && ['ArrowDown','ArrowUp','Enter','Escape'].includes(e.key)) return; // slash handles
+    if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); const b=Core.newBlock('text',''); commit(s=>{const p=s.pages.find(x=>x.id===s.activeId); const f=Core.findBlock(p,id); if(f)f.siblings.splice(f.index+1,0,b); else p.blocks.push(b);}); focusBlock(b.id); }
+    else if(e.key==='Backspace'&&!el.innerText){ e.preventDefault(); commit(s=>{const p=s.pages.find(x=>x.id===s.activeId); Core.removeBlock(s,p.id,id);}); }
+    else if(e.key==='Tab'){ e.preventDefault(); changeBlock(id,{},true); commit(s=>{Core.indentBlock(s,s.activeId,id,e.shiftKey?-1:1);}); focusBlock(id); }
+    else if(e.key==='/'){
+      const r=el.getBoundingClientRect(); setSlashPos({x:Math.min(r.left,window.innerWidth-320),y:Math.min(r.bottom+8,window.innerHeight-390),blockId:id});
+      slashRef.current=id;
+    }
+  },[slashPos,commit,changeBlock,focusBlock]);
+  const onSlashPick = useCallback(type => {
+    if(type && slashRef.current){ changeBlock(slashRef.current,{type,text:''}); focusBlock(slashRef.current); }
+    else if(slashRef.current){ changeBlock(slashRef.current,{text:''}); }
+    setSlashPos(null); slashRef.current=null;
+  },[changeBlock,focusBlock]);
+  useEffect(()=>{ const h=e=>{
+    if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setNav('search');}
+    if(e.key==='Escape'){setSlashPos(null);setMobileOpen(false);}
+  }; document.addEventListener('keydown',h); return ()=>document.removeEventListener('keydown',h); },[]);
+
+  const doExport=()=>{ download('nova-workspace.md',Core.toMarkdown(state),'text/markdown;charset=utf-8'); toast('Markdown exported'); };
+  const onImport=e=>{ const f=e.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{const s=Core.fromMarkdown(String(r.result)); setState(s); setNav('editor'); toast(`Imported ${s.pages.length} pages`);}catch{toast('Import failed');} }; r.readAsText(f); };
+  const doReset=()=>{ setState(Core.createInitial()); setNav('editor'); toast('Workspace reset'); };
+
+  const theme=state.settings.theme||'light';
+  useEffect(()=>{ document.documentElement.classList.toggle('dark-theme',theme==='dark'); },[theme]);
+
+  // debug handle for E2E: live state + actions
+  useEffect(() => {
+    window.__nova = {
+      get state(){ return state; }, core: Core, openPage, newPage, delPage,
+      showView: setNav, get nav(){ return nav; },
+      toast, reset: doReset, export: doExport
+    };
+    return () => { delete window.__nova; };
+  }, [state, nav, openPage, newPage, delPage, toast, doReset, doExport]);
+
+  return <Theme appearance={theme} accentColor="blue" grayColor="slate" radius="medium" scaling="100%" className="nv-root">
+    <div className="nv-shell">
+      <Sidebar state={state} activeId={state.activeId} nav={nav} collapsed={collapsed} mobileOpen={mobileOpen}
+        onOpen={openPage} onNew={newPage} onDelete={delPage} onFav={favPage}
+        onCollapse={()=>setCollapsed(c=>!c)} onNav={setNav} onCloseMobile={()=>setMobileOpen(false)} toast={toast}/>
+      <div className="nv-main">
+        <div className="nv-mobilebar"><IconButton variant="ghost" onClick={()=>setMobileOpen(true)}>{SVG.menu}</IconButton>
+          <Text weight="bold" size="2">{page?.title||'Nova'}</Text>
+          <IconButton variant="ghost" onClick={()=>newPage(null)}>{SVG.plus}</IconButton></div>
+        <header className="nv-topbar">
+          {collapsed && <Tooltip content="Expand sidebar"><IconButton variant="ghost" size="1" onClick={()=>setCollapsed(false)}>»</IconButton></Tooltip>}
+          <Flex align="center" gap="1" className="nv-crumbs" wrap="nowrap">
+            {page && Core.breadcrumbs(state,page).map((anc,i,arr)=><React.Fragment key={anc.id}>
+              {i>0 && <span className="nv-crumbsep">/</span>}
+              <button className="nv-crumb" onClick={()=>openPage(anc.id)}>{anc.icon} {anc.title}</button>
+            </React.Fragment>)}
+          </Flex>
+          <Flex gap="1" align="center">
+            <Text size="1" color="gray">Saved</Text>
+            <Tooltip content="Favorite"><IconButton variant="ghost" size="1" onClick={()=>page&&favPage(page.id)} style={{color:page?.favorite?'var(--amber-9)':undefined}}>{SVG.star}</IconButton></Tooltip>
+            <DropdownMenu.Root><DropdownMenu.Trigger><IconButton variant="ghost" size="1">{SVG.more}</IconButton></DropdownMenu.Trigger>
+              <DropdownMenu.Content>
+                <DropdownMenu.Item onSelect={doExport}>{SVG.download} Export Markdown</DropdownMenu.Item>
+                <DropdownMenu.Item onSelect={()=>setNav('settings')}>{SVG.settings} Settings</DropdownMenu.Item>
+                <DropdownMenu.Separator/>
+                <DropdownMenu.Item color="red" onSelect={()=>page&&delPage(page.id)}>{SVG.trash} Delete page</DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Root>
+          </Flex>
+        </header>
+        <ScrollArea className="nv-content">
+          {nav==='editor' && page && <Editor state={state} page={page} onPatchPage={patchPage} onBlockChange={changeBlock}
+            onBlockKey={onBlockKey} onBlockAction={blockAction} slashPos={slashPos} onSlashPick={onSlashPick} toast={toast}/>}
+          {nav==='home' && <HomeView state={state} onOpen={openPage}/>}
+          {nav==='search' && <SearchView state={state} onOpen={openPage}/>}
+          {nav==='inbox' && <InboxView/>}
+          {nav==='settings' && <SettingsView state={state} onTheme={t=>{ commit(s=>{s.settings.theme=t;}); }} onImport={()=>fileRef.current?.click()} onExport={doExport} onReset={doReset}/>}
+        </ScrollArea>
+      </div>
+    </div>
+    <input ref={fileRef} type="file" accept=".md,.txt" hidden onChange={onImport}/>
+    {toastMsg && <div className="nv-toast">{toastMsg}</div>}
+  </Theme>;
+}
+
+/* bridge theme change through settings without page patch */
+const OrigApp = App;
+function AppWithTheme() {
+  const [state,setState]=useState(load);
+  return <OrigApp/>;
+}
+
+createRoot(document.getElementById('root')).render(<App/>);

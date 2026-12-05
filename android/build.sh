@@ -8,10 +8,10 @@ J11=/usr/lib/jvm/java-11-openjdk-arm64/bin
 KS=/root/drinkmap/drinkmap.keystore
 PASS=drinkmap123
 ALIAS=drink
-OUT=/root/nova/deliver/Nova-v1.0.apk
+OUT=/root/nova/deliver/Nova-v1.1.0.apk
 cd "$ROOT/apk"
 rm -rf build out gen assets && mkdir -p build/classes out/dex gen assets/www
-cp /root/nova/web/index.html /root/nova/web/style.css /root/nova/web/core.js /root/nova/web/app.js assets/www/
+cp /root/nova/web/index.html /root/nova/web/style.css /root/nova/web/core.js /root/nova/web/app.js /root/nova/web/radix-app.js /root/nova/web/radix-theme.css /root/nova/web/sw.js assets/www/
 cp /root/nova/web/manifest.webmanifest assets/www/ 2>/dev/null || true
 
 echo "== 1/6 resources + assets"

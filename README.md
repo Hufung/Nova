@@ -6,15 +6,19 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 
 ## Live demo
 
-**https://nova-hufung.vercel.app** *(link after deploy; this README is updated once live)*
+**https://nova-hufung.vercel.app** (live, anonymous access, installable PWA)
 
 ## Downloads
 
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v1.1.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.1.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## v1.1 — Radix UI redesign
+
+The UI is rebuilt with **Radix Themes** (`@radix-ui/themes` 3.3.0 + React 19), bundled as a classic script (`radix-app.js` 410 KB + `radix-theme.css` 685 KB) so it still works offline and under `file://` in Electron and Android WebView — no ESM, no CDN, no network. New affordances: Radix Button/IconButton/Tooltip/DropdownMenu/Dialog/AlertDialog/Tabs/Switch/ScrollArea/Card/Badge/Kbd, a themed slash command palette with live filtering, icon picker dialog, to-dos with checkboxes, and a redesigned sidebar/Home/Search/Settings.
 
 ## Features
 
