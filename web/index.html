@@ -3,15 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<title>Nova — your workspace</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="radix-theme.css">
+<title>Nova — A local-first workspace for notes, tasks and ideas</title>
+<meta name="description" content="Nova is a free, offline-first block workspace. Write with 13 block types, organise nested pages, search everything, and export to Markdown — no account, no cloud, no tracking.">
+<meta name="keywords" content="notes app, block editor, offline notes, local-first, Markdown, task manager, workspace, Notion alternative">
+<meta name="author" content="Hufung">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
+<link rel="canonical" href="https://nova-hufung.vercel.app/">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nova">
+<meta property="og:url" content="https://nova-hufung.vercel.app/">
+<meta property="og:title" content="Nova — A local-first workspace for notes, tasks and ideas">
+<meta property="og:description" content="Write offline with 13 block types, nested pages and instant search. Your data stays on your device. No account, no cloud, no tracking.">
+<meta property="og:image" content="https://nova-hufung.vercel.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nova workspace — a local-first block editor">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nova — A local-first workspace">
+<meta name="twitter:description" content="Write offline with nested pages and instant search. Your data stays on your device.">
+<meta name="twitter:image" content="https://nova-hufung.vercel.app/og-image.png">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232383e2'/%3E%3Ctext x='32' y='45' font-size='40' font-family='Arial' font-weight='bold' text-anchor='middle' fill='white'%3EN%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="landing.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Nova","applicationCategory":"ProductivityApplication","operatingSystem":"Web, Windows, Android","description":"A local-first block workspace for notes, tasks and ideas.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://nova-hufung.vercel.app/"}
+</script>
 </head>
 <body>
-<div id="root"></div>
-<script src="radix-app.js"></script>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="brand" href="/" aria-label="Nova home"><span class="brand-mark">N</span><span>Nova</span></a>
+  <nav aria-label="Main navigation" class="site-nav">
+    <a href="#features">Features</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/Hufung/Nova" rel="noopener">GitHub</a>
+    <a class="nav-cta" href="/app">Open app →</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">LOCAL-FIRST · OFFLINE · OPEN</p>
+      <h1>Your ideas, organised<br>on <em>your</em> device.</h1>
+      <p class="lede">Nova is a block workspace for notes, tasks and half-formed thoughts. Write with 13 block types, nest pages inside pages, find anything instantly — and keep every byte on your own machine. No account. No cloud. No tracking.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="/app">Open the workspace</a>
+        <a class="btn ghost" href="#features">See what it does</a>
+      </div>
+      <p class="micro">Runs in the browser, on Windows, and on Android. Import and export plain Markdown.</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="mock-window">
+        <div class="mock-bar"><span></span><span></span><span></span><b>Getting Started</b></div>
+        <div class="mock-body">
+          <div class="mock-icon">👋</div>
+          <div class="mock-h1">Welcome to Nova</div>
+          <div class="mock-p">A local-first workspace. Everything you write stays on this device.</div>
+          <div class="mock-h2">Try the basics</div>
+          <div class="mock-row"><i>☑</i> Type <code>/</code> to open the block menu</div>
+          <div class="mock-row"><i>☐</i> Create a nested page</div>
+          <div class="mock-quote">Your data is yours.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="features" aria-labelledby="features-title">
+    <h2 id="features-title">Built for thinking, not for syncing</h2>
+    <p class="section-lede">Nova does the useful part of a knowledge tool and leaves out the parts that get in the way.</p>
+    <div class="feature-grid">
+      <article><div class="fic">▤</div><h3>Blocks that behave</h3><p>Headings, to-dos, bullets, quotes, code, callouts, dividers and more. Press <code>/</code> for the command palette, <code>Tab</code> to nest, <code>Enter</code> to continue.</p></article>
+      <article><div class="fic">🌳</div><h3>Pages within pages</h3><p>Nest to any depth, jump through breadcrumbs, star your favourites, and create sub-pages straight from the sidebar.</p></article>
+      <article><div class="fic">⌕</div><h3>Find it instantly</h3><p><code>⌘K</code> / <code>Ctrl+K</code> searches every page title and every block, then drops you at the exact match.</p></article>
+      <article><div class="fic">⬇</div><h3>Your data, portable</h3><p>One-click Markdown export and import. No proprietary format, no lock-in, no export paywall.</p></article>
+      <article><div class="fic">◐</div><h3>Works offline</h3><p>Installable PWA with a service-worker cache. Write on a plane, a train, or a bad connection — it just works.</p></article>
+      <article><div class="fic">♡</div><h3>Private by default</h3><p>No account, no telemetry, no analytics. Your workspace lives in this browser's local storage, not somebody else's database.</p></article>
+    </div>
+  </section>
+
+  <section id="download" class="download" aria-labelledby="download-title">
+    <h2 id="download-title">Three ways to use Nova</h2>
+    <div class="download-grid">
+      <article><div class="dico">🌐</div><h3>Web</h3><p>Open instantly in any browser. Installable as a PWA.</p><a class="btn small" href="/app">Launch →</a></article>
+      <article><div class="dico">🪟</div><h3>Windows</h3><p>Portable x64 build. Unzip and run <code>Nova.exe</code>.</p><a class="btn small" href="https://github.com/Hufung/Nova/releases/latest">Download →</a></article>
+      <article><div class="dico">🤖</div><h3>Android</h3><p>Signed APK, Android 7.0+. Sideload and go.</p><a class="btn small" href="https://github.com/Hufung/Nova/releases/latest">Download →</a></article>
+    </div>
+    <p class="micro">Source and release notes on <a href="https://github.com/Hufung/Nova">GitHub</a>.</p>
+  </section>
+
+  <section class="cta" aria-labelledby="cta-title">
+    <h2 id="cta-title">Ready to write something?</h2>
+    <p>Open Nova — there is nothing to sign up for.</p>
+    <a class="btn primary" href="/app">Open the workspace</a>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p><strong>Nova</strong> · a local-first workspace by Hufung.</p>
+  <nav aria-label="Footer navigation"><a href="/">Home</a><a href="/app">App</a><a href="/sitemap.xml">Sitemap</a><a href="https://github.com/Hufung/Nova">Source</a></nav>
+</footer>
 </body>
 </html>

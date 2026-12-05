@@ -384,3 +384,8 @@ function AppWithTheme() {
 }
 
 createRoot(document.getElementById('root')).render(<App/>);
+
+// Offline PWA: register from /app so the service-worker scope stays inside the app.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/app/sw.js').catch(() => {});
+}

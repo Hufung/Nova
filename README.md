@@ -13,8 +13,15 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v1.2.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.2.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v1.3.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.3.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## v1.3 — SEO landing, SSG, social metadata, non-JS fallback
+
+- `/` is now a **static, fully-readable landing page** (7.5 KB of real HTML: headings, feature list, download links, JSON-LD `SoftwareApplication`, Open Graph / Twitter cards, canonical URL). No JavaScript required to understand what Nova is — fixes FCP and crawler/link-preview blindness.
+- The interactive workspace moved to `/app`, with a `<noscript>` explanation, `role="application"` landmark, skip link, and its own description/canonical.
+- Added `sitemap.xml`, `robots.txt`, a generated 1200×630 `og-image.png`, and PWA icons (192/512).
+- `public/` is Vercel's served root; `.vercelignore` keeps source/build inputs out of the upload. Shell builds (Android/Windows) use `app/shell.html` with relative asset paths for `file://`.
 
 ## v1.2 — stability, efficiency, logic
 

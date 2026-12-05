@@ -1,0 +1,12 @@
+# Vercel serves public/ as the static root for this project.
+# Ignore build inputs outside public/ so they are never uploaded.
+/app
+/radix-app.js
+/radix-theme.css
+/core.js
+/app.js
+/style.css
+/sw.js
+/landing.css
+/index.html
+/manifest.webmanifest
