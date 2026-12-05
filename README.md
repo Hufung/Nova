@@ -13,8 +13,12 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v1.3.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.3.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v1.4.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.4.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## v1.4 — mobile layout & UX fixes
+
+From a mobile screenshot audit: removed the stray `0` rendered by `kids.length && …` in the sidebar tree; block controls now live in a proper left gutter (hover/focus on desktop, single ⋮ dropdown on touch) instead of overlapping text; closed mobile drawer slides fully off-canvas and only casts a shadow when open; header/breadcrumb/page actions now switch with the active view (no more `Getting Started / Saved ☆` on Home/Search/Quick Capture); `⌘K` hint hidden on touch devices; Inbox replaced by a working Quick Capture view; Home dates read “Edited today / Edited yesterday / Edited Dec 6, 2026”; Search shows recent pages before typing; Export labelled “Export · Markdown”; first-run respects `prefers-color-scheme: dark`.
 
 ## v1.3 — SEO landing, SSG, social metadata, non-JS fallback
 

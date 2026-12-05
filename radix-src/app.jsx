@@ -81,7 +81,7 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, collapsed, o
         <Tooltip content="Add sub-page"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onNew(p.id); }}>＋</button></Tooltip>
         <Tooltip content="Favorite"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onFav(p.id); }}>{p.favorite?'★':'☆'}</button></Tooltip>
       </div>
-      {kids.length && open && kids.map(c => row(c, depth+1))}
+      {kids.length > 0 && open && kids.map(c => row(c, depth+1))}
     </React.Fragment>;
   }
   return <>
@@ -95,7 +95,7 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, collapsed, o
       <nav className="nv-nav">
         {navBtn('search','Search',SVG.search,'⌘K')}
         {navBtn('home','Home',SVG.home)}
-        {navBtn('inbox','Inbox',SVG.inbox)}
+        {navBtn('inbox','Quick Capture',SVG.inbox)}
       </nav>
       <ScrollArea className="nv-sidelists">
         <div className="nv-seclabel">FAVORITES</div>
@@ -109,7 +109,7 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, collapsed, o
       <div className="nv-sidefoot">
         {navBtn('settings','Settings',SVG.settings)}
         <button className="nv-navitem" onClick={() => { download('nova-workspace.md', Core.toMarkdown(state),'text/markdown'); toast('Markdown exported'); }}>
-          <span className="nv-navico">{SVG.download}</span><span>Export</span>
+          <span className="nv-navico">{SVG.download}</span><span>Export · Markdown</span>
         </button>
       </div>
     </aside>
@@ -119,6 +119,7 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, collapsed, o
 /* ---------- block ---------- */
 function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, children }) {
   const ref = useRef(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { if (block._focus && ref.current) { ref.current.focus(); onChange(block.id,{_focus:false},true); } }, [block._focus]);
   const type = block.type;
   const handleStyle = {
@@ -131,11 +132,28 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
   if (type === 'divider') return <div className="nv-block" data-id={block.id}><Separator size="4" my="4"/></div>;
   return <div className={`nv-block ${block.checked?'checked':''}`} data-id={block.id}>
     <div className="nv-handle">
-      <Tooltip content="Add block below"><button onClick={() => onAction('add',block.id)}>＋</button></Tooltip>
-      <Tooltip content="Move down"><button onClick={() => onAction('drag',block.id)}>{SVG.drag}</button></Tooltip>
-      <Tooltip content="Indent (Tab)"><button onClick={() => onAction('indent',block.id)}>⌄</button></Tooltip>
-      <Tooltip content="Outdent (Shift+Tab)"><button onClick={() => onAction('outdent',block.id)}>⌃</button></Tooltip>
-      <Tooltip content="Delete"><button onClick={() => onAction('delete',block.id)}>{SVG.trash}</button></Tooltip>
+      {/* touch: one button opens the action menu; no cramped 5-icon row */}
+      <DropdownMenu.Root open={menuOpen} onOpenChange={setMenuOpen}>
+        <DropdownMenu.Trigger>
+          <button className="nv-handle-mobile" aria-label="Block actions">{SVG.drag}</button>
+        </DropdownMenu.Trigger>
+        <DropdownMenu.Content align="start" sideOffset="4">
+          <DropdownMenu.Item onSelect={() => onAction('add',block.id)}>＋ Add block below</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => onAction('drag',block.id)}>⇩ Move down</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => onAction('indent',block.id)}>⌄ Indent</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => onAction('outdent',block.id)}>⌃ Outdent</DropdownMenu.Item>
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item color="red" onSelect={() => onAction('delete',block.id)}>{SVG.trash} Delete</DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Root>
+      {/* desktop: full handle row in the left gutter, only on hover/focus */}
+      <div className="nv-handle-desktop">
+        <Tooltip content="Add block below"><button onClick={() => onAction('add',block.id)}>＋</button></Tooltip>
+        <Tooltip content="Move down"><button onClick={() => onAction('drag',block.id)}>{SVG.drag}</button></Tooltip>
+        <Tooltip content="Indent (Tab)"><button onClick={() => onAction('indent',block.id)}>⌄</button></Tooltip>
+        <Tooltip content="Outdent (Shift+Tab)"><button onClick={() => onAction('outdent',block.id)}>⌃</button></Tooltip>
+        <Tooltip content="Delete"><button onClick={() => onAction('delete',block.id)}>{SVG.trash}</button></Tooltip>
+      </div>
     </div>
     {type==='todo' && <input type="checkbox" checked={!!block.checked} onChange={e => onChange(block.id,{checked:e.target.checked})}/>}
     {(type==='bullet'||type==='numbered') && <span className="nv-bullet">{type==='bullet'?'•':'1.'}</span>}
@@ -202,15 +220,20 @@ function HomeView({ state, onOpen }) {
   return <div className="nv-pagewrap"><Heading size="7" mb="1">Home</Heading><Text color="gray">All your pages, on this device.</Text>
     <div className="nv-cards">{pages.map(p => <Card key={p.id} variant="outline" className="nv-card" onClick={()=>onOpen(p.id)}>
       <div className="nv-cardico">{p.icon||'📄'}</div><Heading size="4" truncate>{p.title||'Untitled'}</Heading>
-      <Text size="1" color="gray">{new Date(p.updatedAt).toLocaleDateString()}</Text>
+      <Text size="1" color="gray">{formatEdited(p.updatedAt)}</Text>
     </Card>)}</div>
   </div>;
 }
 function SearchView({ state, onOpen }) {
   const [q,setQ] = useState(''); const results = useMemo(()=>Core.search(state,q),[state,q]);
+  const recent = useMemo(()=>[...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5),[state]);
   return <div className="nv-pagewrap"><Heading size="7" mb="4">Search</Heading>
     <TextField.Root size="3" placeholder="Search pages and blocks…" value={q} onChange={e=>setQ(e.target.value)}>
       <TextField.Slot>{SVG.search}</TextField.Slot></TextField.Root>
+    {!q && <Box mt="5"><Heading size="3" color="gray" mb="2">Recent pages</Heading>
+      {recent.map(p => <button key={p.id} className="nv-res" onClick={()=>onOpen(p.id)}><span>{p.icon||'📄'}</span> {p.title||'Untitled'}</button>)}
+      <Text size="1" color="gray" as="p" mt="3">Tip: press ⌘K / Ctrl+K from anywhere to search.</Text>
+    </Box>}
     {q && !results.length && <Callout.Root color="gray" mt="4"><Callout.Text>No results for “{q}”</Callout.Text></Callout.Root>}
     {results.map(r => <Box key={r.page.id} mt="5">
       <Heading size="2" color="gray" mb="2">{r.page.icon} {r.page.title}</Heading>
@@ -246,7 +269,32 @@ function SegmentedControl({value,onChange}) {
     <button className={value==='dark'?'active':''} onClick={()=>onChange('dark')}>{SVG.moon} Dark</button>
   </div>;
 }
-function InboxView(){ return <div className="nv-pagewrap"><Heading size="7" mb="2">Inbox</Heading><Text color="gray">Nothing new — your workspace is local and quiet.</Text></div>; }
+function formatEdited(ts) {
+  const d = new Date(ts), now = new Date();
+  const same = (a,b) => a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+  if (same(d,now)) return 'Edited today';
+  const yest = new Date(now); yest.setDate(now.getDate()-1);
+  if (same(d,yest)) return 'Edited yesterday';
+  return 'Edited ' + d.toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+}
+
+function QuickCaptureView({ onCapture, recent, onOpen }) {
+  const [text, setText] = useState('');
+  const submit = () => { if (text.trim()) { onCapture(text.trim()); setText(''); } };
+  return <div className="nv-pagewrap">
+    <Heading size="7" mb="1">Quick Capture</Heading>
+    <Text color="gray">Get it out of your head and into Nova. Each note becomes a page you can organise later.</Text>
+    <Box mt="5">
+      <TextArea value={text} onChange={e=>setText(e.target.value)} placeholder="What's on your mind?" rows={4}
+        onKeyDown={e => { if ((e.metaKey||e.ctrlKey) && e.key==='Enter') { e.preventDefault(); submit(); } }} />
+      <Flex gap="2" mt="3" justify="end"><Text size="1" color="gray">⌘/Ctrl + Enter</Text><Button onClick={submit}>Capture note</Button></Flex>
+    </Box>
+    <Box mt="6"><Heading size="4" mb="2">Recently edited</Heading>
+      {recent.length ? recent.map(p => <button key={p.id} className="nv-res" onClick={()=>onOpen(p.id)}><span>{p.icon||'📄'}</span> {p.title||'Untitled'}</button>)
+        : <Text color="gray" size="2">No pages yet.</Text>}
+    </Box>
+  </div>;
+}
 
 /* ---------- app ---------- */
 function App() {
@@ -317,6 +365,20 @@ function App() {
   const doExport=()=>{ download('nova-workspace.md',Core.toMarkdown(state),'text/markdown;charset=utf-8'); toast('Markdown exported'); };
   const onImport=e=>{ const f=e.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{const s=Core.fromMarkdown(String(r.result)); setState(s); setNav('editor'); toast(`Imported ${s.pages.length} pages`);}catch{toast('Import failed');} }; r.readAsText(f); };
   const doReset=()=>{ setState(Core.createInitial()); setNav('editor'); toast('Workspace reset'); };
+  const capture = useCallback(text => {
+    const p = Core.newPage(text.slice(0, 60) || 'Quick note');
+    p.blocks = [Core.newBlock('text', text)];
+    commit(s => { s.pages.push(p); s.activeId = p.id; });
+    setNav('editor'); toast('Note captured');
+  }, [commit, toast]);
+
+  // Default to system theme on first run.
+  useEffect(() => {
+    const stored = localStorage.getItem(KEY);
+    if (stored) return;
+    const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    if (sysDark) setState(prev => ({ ...prev, settings: { ...prev.settings, theme: 'dark' } }));
+  }, []);
 
   const theme=state.settings.theme||'light';
   useEffect(()=>{ document.documentElement.classList.toggle('dark-theme',theme==='dark'); },[theme]);
@@ -338,35 +400,39 @@ function App() {
         onCollapse={()=>setCollapsed(c=>!c)} onNav={setNav} onCloseMobile={()=>setMobileOpen(false)} toast={toast}/>
       <div className="nv-main">
         <div className="nv-mobilebar"><IconButton variant="ghost" onClick={()=>setMobileOpen(true)}>{SVG.menu}</IconButton>
-          <Text weight="bold" size="2">{page?.title||'Nova'}</Text>
+          <Text weight="bold" size="2">{{editor:page?.title||'Nova',home:'Home',search:'Search',inbox:'Quick Capture',settings:'Settings'}[nav]||'Nova'}</Text>
           <IconButton variant="ghost" onClick={()=>newPage(null)}>{SVG.plus}</IconButton></div>
         <header className="nv-topbar">
           {collapsed && <Tooltip content="Expand sidebar"><IconButton variant="ghost" size="1" onClick={()=>setCollapsed(false)}>»</IconButton></Tooltip>}
-          <Flex align="center" gap="1" className="nv-crumbs" wrap="nowrap">
-            {page && Core.breadcrumbs(state,page).map((anc,i,arr)=><React.Fragment key={anc.id}>
-              {i>0 && <span className="nv-crumbsep">/</span>}
-              <button className="nv-crumb" onClick={()=>openPage(anc.id)}>{anc.icon} {anc.title}</button>
-            </React.Fragment>)}
-          </Flex>
-          <Flex gap="1" align="center">
-            <Text size="1" color="gray">Saved</Text>
-            <Tooltip content="Favorite"><IconButton variant="ghost" size="1" onClick={()=>page&&favPage(page.id)} style={{color:page?.favorite?'var(--amber-9)':undefined}}>{SVG.star}</IconButton></Tooltip>
-            <DropdownMenu.Root><DropdownMenu.Trigger><IconButton variant="ghost" size="1">{SVG.more}</IconButton></DropdownMenu.Trigger>
-              <DropdownMenu.Content>
-                <DropdownMenu.Item onSelect={doExport}>{SVG.download} Export Markdown</DropdownMenu.Item>
-                <DropdownMenu.Item onSelect={()=>setNav('settings')}>{SVG.settings} Settings</DropdownMenu.Item>
-                <DropdownMenu.Separator/>
-                <DropdownMenu.Item color="red" onSelect={()=>page&&delPage(page.id)}>{SVG.trash} Delete page</DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Root>
-          </Flex>
+          {nav === 'editor' ? <>
+            <Flex align="center" gap="1" className="nv-crumbs" wrap="nowrap">
+              {page && Core.breadcrumbs(state,page).map((anc,i)=><React.Fragment key={anc.id}>
+                {i>0 && <span className="nv-crumbsep">/</span>}
+                <button className="nv-crumb" onClick={()=>openPage(anc.id)}>{anc.icon} {anc.title}</button>
+              </React.Fragment>)}
+            </Flex>
+            <Flex gap="1" align="center">
+              <Text size="1" color="gray">Saved</Text>
+              <Tooltip content="Favorite"><IconButton variant="ghost" size="1" onClick={()=>page&&favPage(page.id)} style={{color:page?.favorite?'var(--amber-9)':undefined}}>{SVG.star}</IconButton></Tooltip>
+              <DropdownMenu.Root><DropdownMenu.Trigger><IconButton variant="ghost" size="1">{SVG.more}</IconButton></DropdownMenu.Trigger>
+                <DropdownMenu.Content>
+                  <DropdownMenu.Item onSelect={doExport}>{SVG.download} Export Markdown</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={()=>setNav('settings')}>{SVG.settings} Settings</DropdownMenu.Item>
+                  <DropdownMenu.Separator/>
+                  <DropdownMenu.Item color="red" onSelect={()=>page&&delPage(page.id)}>{SVG.trash} Delete page</DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Root>
+            </Flex>
+          </> : <>
+            <Heading size="3" className="nv-viewtitle">{{home:'Home',search:'Search',inbox:'Quick Capture',settings:'Settings'}[nav]||'Nova'}</Heading>
+          </>}
         </header>
         <ScrollArea className="nv-content">
           {nav==='editor' && page && <Editor state={state} page={page} onPatchPage={patchPage} onBlockChange={changeBlock}
             onBlockKey={onBlockKey} onBlockAction={blockAction} slashPos={slashPos} onSlashPick={onSlashPick} toast={toast}/>}
           {nav==='home' && <HomeView state={state} onOpen={openPage}/>}
           {nav==='search' && <SearchView state={state} onOpen={openPage}/>}
-          {nav==='inbox' && <InboxView/>}
+          {nav==='inbox' && <QuickCaptureView onCapture={capture} recent={[...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5)} onOpen={openPage}/>}
           {nav==='settings' && <SettingsView state={state} onTheme={t=>{ commit(s=>{s.settings.theme=t;}); }} onImport={()=>fileRef.current?.click()} onExport={doExport} onReset={doReset}/>}
         </ScrollArea>
       </div>
