@@ -1,0 +1,10 @@
+{
+  "name": "Nova",
+  "short_name": "Nova",
+  "description": "A local-first block workspace",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": []
+}

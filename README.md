@@ -1,0 +1,64 @@
+# Nova
+
+A local-first block workspace — Notion-style editor, in three flavours: **Web** (Vercel), **Windows** (Electron portable .exe), **Android** (signed APK).
+
+> **Scope, honestly:** Nova implements the Notion *core* — nested pages, block editor, to-dos, headings, quotes, code, callouts, slash menu, search, favorites, Markdown import/export, and offline persistence. It does **not** replicate Notion's cloud sync, real-time collaboration, AI, permissions/SSO, or its proprietary backend. Everything here is local and open.
+
+## Live demo
+
+**https://nova-hufung.vercel.app** *(link after deploy; this README is updated once live)*
+
+## Downloads
+
+| Platform | Artifact | Notes |
+|---|---|---|
+| Web | live URL above | Installable PWA (offline via service worker) |
+| Windows x64 | `Nova-Windows-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## Features
+
+- **Block editor** — 13 block types (text, H1–H3, to-do, bullet, numbered, quote, code, divider, toggle/callout, image, table). `Enter` new block, `Tab`/`Shift+Tab` nest/outdent, `↑/↓` at line start reorder, `Backspace` on empty deletes.
+- **Slash menu** — type `/` at the start of a block for a searchable-type command palette (arrow keys + Enter).
+- **Nested pages** — unlimited depth, breadcrumbs, favorites, sub-page creation from the tree.
+- **Search** — `⌘K` / `Ctrl+K` across every page title and block text, with jump-to-block.
+- **Home grid**, **Settings** (light/dark theme), **Markdown import/export**.
+- **Offline first** — localStorage persistence, service-worker cache, no account, no telemetry.
+
+## Repo layout
+
+```
+web/        static app (index.html, style.css, core.js [pure model], app.js [UI], sw.js)
+tests/      node unit tests for the pure model
+android/    WebView shell (Java) + build.sh (aapt + d8 + apksigner toolchain)
+win/app/    Electron main process + package.json (portable packaging)
+```
+
+## Build & test
+
+```bash
+# model unit tests (no browser needed)
+node tests/core.test.js          # 6 pass / 0 fail
+
+# web: any static server, e.g.
+python3 -m http.server 8777 --directory web
+
+# android (needs the host's aapt/d8/keystore paths configured in android/build.sh)
+cd android && ./build.sh          # -> deliver/Nova-v1.0.apk
+
+# windows portable
+# unzip electron win32-x64 release into a folder; copy win/app/* into resources/app/
+# and web/* into resources/app/web/; rename electron.exe -> Nova.exe
+```
+
+## Architecture
+
+`web/core.js` is a DOM-free state model (pages, blocks, traversal, search, Markdown codec) exported both as a browser global (`NovaCore`) and a CommonJS module, so the exact same logic runs in node tests, the browser, the Electron window, and the Android WebView. The three shells differ only in how they load `web/index.html`.
+
+## Honest gaps (vs. real Notion)
+
+Cloud sync / multi-device, real-time collaboration, database views beyond a table block, AI, comments/mentions, granular permissions, SSO, native mobile UI, and the public API are **not implemented**. Data stays on the device where it was written.
+
+## Licence
+
+Own project, MIT. Built for hufung.

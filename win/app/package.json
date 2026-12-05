@@ -1,0 +1,8 @@
+{
+  "name": "nova-desktop",
+  "version": "1.0.0",
+  "description": "Nova — a local-first block workspace",
+  "main": "main.js",
+  "author": "Hufung",
+  "license": "MIT"
+}
