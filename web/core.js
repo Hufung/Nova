@@ -2,8 +2,11 @@
 (function (root) {
   'use strict';
 
+  var _seq = 0;
   function uid(prefix) {
-    return (prefix || 'id') + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+    _seq = (_seq + 1) % 0xffffff;
+    return (prefix || 'id') + '_' + Date.now().toString(36) + '_' +
+      _seq.toString(36) + Math.random().toString(36).slice(2, 7);
   }
 
   var BLOCK_TYPES = ['text', 'heading1', 'heading2', 'heading3', 'todo', 'bullet',
@@ -60,6 +63,83 @@
 
   function activePage(state) {
     return getPage(state, state.activeId) || state.pages[0] || null;
+  }
+
+  function cloneBlock(b) {
+    var c = {
+      id: b.id, type: b.type || 'text', text: b.text || '',
+      checked: !!b.checked, collapsed: !!b.collapsed,
+      children: [], meta: b.meta ? JSON.parse(JSON.stringify(b.meta)) : {}
+    };
+    if (b.children && b.children.length) {
+      c.children = b.children.map(cloneBlock);
+    }
+    return c;
+  }
+
+  function clonePage(p) {
+    return {
+      id: p.id, title: p.title || 'Untitled', icon: p.icon || '📄',
+      parentId: p.parentId || null, blocks: (p.blocks || []).map(cloneBlock),
+      createdAt: p.createdAt || Date.now(), updatedAt: p.updatedAt || Date.now(),
+      favorite: !!p.favorite, _collapsed: !!p._collapsed
+    };
+  }
+
+  /** Immutable update of ONE page: all other pages keep object identity (React can skip re-render). */
+  function editPage(state, pageId, mutator) {
+    var idx = -1;
+    for (var i = 0; i < state.pages.length; i++) {
+      if (state.pages[i].id === pageId) { idx = i; break; }
+    }
+    if (idx < 0) return state;
+    var next = state.pages.slice();
+    var copy = clonePage(state.pages[idx]);
+    mutator(copy);
+    next[idx] = copy;
+    var out = { version: state.version || 1, pages: next,
+      activeId: state.activeId, settings: state.settings };
+    return out;
+  }
+
+  /** Validate/upgrade a persisted state. Returns null when unusable. */
+  function sanitizeState(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.pages)) return null;
+    var pages = [];
+    var seen = {};
+    for (var i = 0; i < raw.pages.length; i++) {
+      var p = raw.pages[i];
+      if (!p || typeof p !== 'object' || !p.id || seen[p.id]) continue;
+      seen[p.id] = 1;
+      var blocks = Array.isArray(p.blocks) ? p.blocks.filter(function (b) {
+        return b && typeof b === 'object' && b.id;
+      }).map(cloneBlock) : [];
+      if (!blocks.length) blocks = [newBlock('text', '')];
+      pages.push({
+        id: p.id, title: typeof p.title === 'string' ? p.title : 'Untitled',
+        icon: p.icon || '📄', parentId: p.parentId || null,
+        blocks: blocks, createdAt: p.createdAt || Date.now(),
+        updatedAt: p.updatedAt || Date.now(), favorite: !!p.favorite,
+        _collapsed: !!p._collapsed
+      });
+    }
+    if (!pages.length) return null;
+    var ids = {}; pages.forEach(function (p) { ids[p.id] = 1; });
+    return {
+      version: raw.version || 1, pages: pages,
+      activeId: ids[raw.activeId] ? raw.activeId : pages[0].id,
+      settings: { theme: (raw.settings && raw.settings.theme === 'dark') ? 'dark' : 'light' }
+    };
+  }
+
+  /** Guarantee at least one page exists and activeId points at a real page. */
+  function ensurePage(state) {
+    if (!state.pages || !state.pages.length) {
+      var p = newPage('Untitled');
+      state.pages = [p]; state.activeId = p.id; return p;
+    }
+    if (!getPage(state, state.activeId)) state.activeId = state.pages[0].id;
+    return getPage(state, state.activeId);
   }
 
   function addPage(state, title, parentId) {
@@ -226,7 +306,7 @@
       }
       walk(p.blocks, 0);
       lines.push('');
-      lines.push('---');
+      lines.push('===');
       lines.push('');
     });
     return lines.join('\n');
@@ -236,24 +316,55 @@
     var state = createInitial();
     state.pages = [];
     var cur = null;
-    (md || '').split('\n').forEach(function (line) {
-      if (/^# /.test(line) && !/^## /.test(line)) {
-        cur = newPage(line.slice(2).trim());
-        state.pages.push(cur);
-      } else if (!cur) return;
-      else if (/^##### /.test(line)) cur.blocks.push(newBlock('heading3', line.slice(6)));
-      else if (/^#### /.test(line)) cur.blocks.push(newBlock('heading2', line.slice(5)));
-      else if (/^### /.test(line)) cur.blocks.push(newBlock('heading1', line.slice(4)));
-      else if (/^- \[[ x]\] /.test(line)) {
-        var checked = line.charAt(3) === 'x';
-        cur.blocks.push(newBlock('todo', line.slice(6), checked));
+    var codeBuf = null;
+    var indentStack = []; // depth -> block whose children receive deeper lines
+    function addBlock(b, depth) {
+      if (depth <= 0 || !indentStack.length) { cur.blocks.push(b); return; }
+      var parent = indentStack[Math.min(depth - 1, indentStack.length - 1)];
+      parent.children = parent.children || [];
+      parent.children.push(b);
+    }
+    function depthOf(line) {
+      var m = /^( +)/.exec(line);
+      return m ? Math.floor(m[1].length / 2) : 0;
+    }
+    (md || '').split('\n').forEach(function (rawLine) {
+      var depth = depthOf(rawLine);
+      var line = rawLine.replace(/^ +/, '');
+      if (codeBuf !== null) {
+        if (/^```/.test(line.trim())) {
+          var cb = newBlock('code', codeBuf.join('\n')); addBlock(cb, depth); codeBuf = null;
+        } else codeBuf.push(rawLine.replace(/^ {2}/, ''));
+        return;
       }
-      else if (/^- /.test(line)) cur.blocks.push(newBlock('bullet', line.slice(2)));
-      else if (/^\d+\. /.test(line)) cur.blocks.push(newBlock('numbered', line.replace(/^\d+\. /, '')));
-      else if (/^> /.test(line)) cur.blocks.push(newBlock('quote', line.slice(2)));
-      else if (/^---$/.test(line.trim())) { /* page separator */ }
-      else if (line.trim()) cur.blocks.push(newBlock('text', line));
+      if (/^# /.test(line)) {
+        cur = newPage(line.slice(2).trim()); state.pages.push(cur); indentStack = []; return;
+      }
+      if (!cur) return;
+      if (/^```/.test(line.trim())) { codeBuf = []; return; }
+      if (/^===/.test(line.trim())) return; // page separator
+      var b = null;
+      if (/^##### /.test(line)) b = newBlock('heading3', line.slice(6));
+      else if (/^#### /.test(line)) b = newBlock('heading2', line.slice(5));
+      else if (/^### /.test(line)) b = newBlock('heading1', line.slice(4));
+      else if (/^- \[[ xX]\] /.test(line)) {
+        var checked = line.charAt(3).toLowerCase() === 'x';
+        b = newBlock('todo', line.slice(6)); b.checked = checked;
+      }
+      else if (/^- /.test(line)) b = newBlock('bullet', line.slice(2));
+      else if (/^\d+\. /.test(line)) b = newBlock('numbered', line.replace(/^\d+\. /, ''));
+      else if (/^> 💡 /.test(line)) b = newBlock('callout', line.slice(6));
+      else if (/^> /.test(line)) b = newBlock('quote', line.slice(2));
+      else if (/^!\[\]\(.*\)$/.test(line)) b = newBlock('image', line.slice(4, -1));
+      else if (/^---\s*$/.test(line)) b = newBlock('divider', '');
+      else if (line.trim()) b = newBlock('text', line);
+      if (b) {
+        addBlock(b, depth);
+        indentStack[depth] = b;
+        indentStack.length = depth + 1;
+      }
     });
+    if (codeBuf !== null && cur) addBlock(newBlock('code', codeBuf.join('\n')), 0);
     if (!state.pages.length) state.pages.push(newPage('Untitled'));
     state.activeId = state.pages[0].id;
     return state;
@@ -265,7 +376,9 @@
     findBlock: findBlock, addBlock: addBlock, updateBlock: updateBlock,
     removeBlock: removeBlock, moveBlock: moveBlock, indentBlock: indentBlock,
     search: search, breadcrumbs: breadcrumbs, toMarkdown: toMarkdown,
-    fromMarkdown: fromMarkdown, BLOCK_TYPES: BLOCK_TYPES
+    fromMarkdown: fromMarkdown, BLOCK_TYPES: BLOCK_TYPES,
+    editPage: editPage, cloneBlock: cloneBlock, clonePage: clonePage,
+    sanitizeState: sanitizeState, ensurePage: ensurePage
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

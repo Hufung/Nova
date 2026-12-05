@@ -23,7 +23,13 @@ const ICONS = ['📄','📝','📚','🧪','🎯','💡','🔥','⭐','🧠','�
 const KEY = 'nova-workspace-v1';
 
 function load() {
-  try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); if (s?.pages?.length) { s.settings ||= {theme:'light'}; return s; } } } catch {}
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const clean = Core.sanitizeState(JSON.parse(raw));
+      if (clean) return clean;
+    }
+  } catch (e) { console.warn('Nova: corrupt storage ignored', e); }
   return Core.createInitial();
 }
 function escHtml(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -245,6 +251,7 @@ function InboxView(){ return <div className="nv-pagewrap"><Heading size="7" mb="
 /* ---------- app ---------- */
 function App() {
   const [state,setState] = useState(load);
+  Core.ensurePage(state); // repair empty/corrupt activeId on boot
   const [nav,setNav] = useState('editor');
   const [collapsed,setCollapsed] = useState(false);
   const [mobileOpen,setMobileOpen] = useState(false);
@@ -253,13 +260,15 @@ function App() {
   const saveTimer = useRef(null), slashRef = useRef(null), fileRef = useRef(null);
   const page = state.pages.find(p=>p.id===state.activeId) || state.pages[0];
 
-  const commit = useCallback(updater => {
-    setState(prev => {
-      const copy = { ...prev, pages: prev.pages.map(p=>({...p, blocks:p.blocks.map(b=>({...b}))})) };
-      updater(copy);
-      return copy;
-    });
-  },[]);
+  // Edit ONE page with structural sharing: untouched pages keep identity -> less render work.
+  const editActive = useCallback(mutator => setState(prev => Core.editPage(prev, prev.activeId, mutator)), []);
+  // Whole-state ops (add/delete page, navigation, settings).
+  const commit = useCallback(updater => setState(prev => {
+    const copy = { ...prev, pages: prev.pages.slice() };
+    updater(copy);
+    Core.ensurePage(copy);
+    return copy;
+  }), []);
   useEffect(() => {
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(()=>{ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch{ toast('Storage full'); } },200);
@@ -273,23 +282,23 @@ function App() {
     setNav('editor'); toast('New page created');
   },[commit,toast]);
   const delPage = useCallback(id => { commit(s=>{ Core.deletePage(s,id); }); toast('Page deleted'); },[commit,toast]);
-  const favPage = useCallback(id => commit(s=>{ const p=s.pages.find(x=>x.id===id); if(p)p.favorite=!p.favorite; }),[commit]);
-  const patchPage = useCallback(patch => commit(s=>{ const p=s.pages.find(x=>x.id===s.activeId); if(p){Object.assign(p,patch);p.updatedAt=Date.now();} }),[commit]);
-  const changeBlock = useCallback((id,patch,silent) => commit(s=>{ const p=s.pages.find(x=>x.id===s.activeId); if(p&&Core.updateBlock(s,p.id,id,patch))p.updatedAt=Date.now(); }),[commit]);
+  const favPage = useCallback(id => setState(prev => Core.editPage(prev, id, p => { p.favorite = !p.favorite; })),[]);
+  const patchPage = useCallback(patch => editActive(p => { Object.assign(p,patch); p.updatedAt=Date.now(); }),[editActive]);
+  const changeBlock = useCallback((id,patch) => editActive(p => { if(Core.updateBlock({pages:[p]},p.id,id,patch)) p.updatedAt=Date.now(); }),[editActive]);
   const focusBlock = useCallback(id => setTimeout(()=>{ const el=document.querySelector(`#root [data-id="${id}"] [contenteditable]`); if(el)el.focus(); },40),[]);
   const blockAction = useCallback((action,id) => {
     if(!page)return;
-    if(action==='addEnd'){ const b=Core.newBlock('text',''); commit(s=>{const p=s.pages.find(x=>x.id===s.activeId);p.blocks.push(b);}); focusBlock(b.id); }
-    else if(action==='add'){ const b=Core.addBlock({pages:[page]},page.id,'text','',id); commit(s=>{const p=s.pages.find(x=>x.id===s.activeId); const at=p.blocks.findIndex(x=>x.id===id); p.blocks.splice(at+1,0,b);}); focusBlock(b.id); }
-    else if(action==='delete'){ commit(s=>{Core.removeBlock(s,s.activeId,id);}); }
-    else if(action==='indent'||action==='outdent'){ commit(s=>{Core.indentBlock(s,s.activeId,id,action==='indent'?1:-1);}); focusBlock(id); }
-    else if(action==='drag'){ commit(s=>{Core.moveBlock(s,s.activeId,id,1);}); focusBlock(id); }
-  },[page,commit,focusBlock]);
+    if(action==='addEnd'){ const b=Core.newBlock('text',''); editActive(p=>{ p.blocks.push(b); }); focusBlock(b.id); }
+    else if(action==='add'){ const b=Core.newBlock('text',''); editActive(p=>{ const f=Core.findBlock(p,id); if(f)f.siblings.splice(f.index+1,0,b); else p.blocks.push(b); }); focusBlock(b.id); }
+    else if(action==='delete'){ editActive(p=>{Core.removeBlock({pages:[p]},p.id,id);}); }
+    else if(action==='indent'||action==='outdent'){ editActive(p=>{Core.indentBlock({pages:[p]},p.id,id,action==='indent'?1:-1);}); focusBlock(id); }
+    else if(action==='drag'){ editActive(p=>{Core.moveBlock({pages:[p]},p.id,id,1);}); focusBlock(id); }
+  },[page,editActive,focusBlock]);
   const onBlockKey = useCallback((e,id,el) => {
     if(slashPos && ['ArrowDown','ArrowUp','Enter','Escape'].includes(e.key)) return; // slash handles
-    if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); const b=Core.newBlock('text',''); commit(s=>{const p=s.pages.find(x=>x.id===s.activeId); const f=Core.findBlock(p,id); if(f)f.siblings.splice(f.index+1,0,b); else p.blocks.push(b);}); focusBlock(b.id); }
-    else if(e.key==='Backspace'&&!el.innerText){ e.preventDefault(); commit(s=>{const p=s.pages.find(x=>x.id===s.activeId); Core.removeBlock(s,p.id,id);}); }
-    else if(e.key==='Tab'){ e.preventDefault(); changeBlock(id,{},true); commit(s=>{Core.indentBlock(s,s.activeId,id,e.shiftKey?-1:1);}); focusBlock(id); }
+    if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); const b=Core.newBlock('text',''); editActive(p=>{ const f=Core.findBlock(p,id); if(f)f.siblings.splice(f.index+1,0,b); else p.blocks.push(b); }); focusBlock(b.id); }
+    else if(e.key==='Backspace'&&!el.innerText){ e.preventDefault(); editActive(p=>{Core.removeBlock({pages:[p]},p.id,id);}); }
+    else if(e.key==='Tab'){ e.preventDefault(); editActive(p=>{Core.indentBlock({pages:[p]},p.id,id,e.shiftKey?-1:1);}); focusBlock(id); }
     else if(e.key==='/'){
       const r=el.getBoundingClientRect(); setSlashPos({x:Math.min(r.left,window.innerWidth-320),y:Math.min(r.bottom+8,window.innerHeight-390),blockId:id});
       slashRef.current=id;

@@ -13,8 +13,16 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v1.1.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.1.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v1.2.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.2.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## v1.2 — stability, efficiency, logic
+
+- **`editPage` immutable store update** — typing/editing clones only the active page; other pages keep object identity. Benchmark: 2,000 edits on a 40-page × 30-block workspace went from **175 ms → 27 ms (6.5× faster)** (`tests/perf.test.js`).
+- **`sanitizeState` on boot** — corrupt or outdated localStorage is validated/repaired instead of crashing the app; verified in-browser by injecting `{pages:"CORRUPT"}` and reloading (clean boot, no crash).
+- **`ensurePage`** — empty workspaces and dangling `activeId` are repaired automatically.
+- **Markdown round-trip fixed** — checked to-dos, nested children, callout, multi-line code, image and divider now survive export→import (`tests/stability.test.js`, 9 tests).
+- **Unique IDs** — monotonic counter added to `uid()` to eliminate collisions in tight creation loops (20,000 IDs verified unique).
 
 ## v1.1 — Radix UI redesign
 
