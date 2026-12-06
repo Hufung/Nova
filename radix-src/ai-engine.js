@@ -2,10 +2,10 @@
 // bundles CommonJS. The browser bridge (ai-bridge.js) exposes it as a global.
 const AI = require('../web/ai-core.js');
 
-// WebLLM's prebuilt config is only available in the browser bundle (Task 3).
-// When absent, the sanity check is a no-op and the default model id is used.
-let prebuiltAppConfig = null;
-try { prebuiltAppConfig = require('@mlc-ai/web-llm').prebuiltAppConfig; } catch (e) { /* optional dependency */ }
+// WebLLM's prebuilt config lives in the worker bundle only (ai-worker-entry.js).
+// Never require('@mlc-ai/web-llm') here: esbuild would static-analyse it into the
+// main app bundle, inflating radix-app.js from ~440 KB to ~6.4 MB. The worker
+// validates the model id against prebuiltAppConfig when it initialises.
 
 const MODELS = [
   { id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', label: 'Fast · Qwen2.5 0.5B', vram: 945 },
@@ -35,12 +35,8 @@ function createAiAdapter(caps = {}) {
       }
       if (m.type === 'progress' && caps.onProgress) caps.onProgress(m.text);
     };
-    // Sanity-check the chosen id exists in WebLLM's prebuilt config before spawning the worker.
+    // Send the chosen id to the worker; it validates against prebuiltAppConfig there.
     var wanted = caps.model || storageGet('nova-ai-model') || MODELS[1].id;
-    if (prebuiltAppConfig && prebuiltAppConfig.model_list &&
-        !prebuiltAppConfig.model_list.some(function (m) { return m.model_id === wanted; })) {
-      wanted = MODELS[1].id;
-    }
     worker.postMessage({ type: 'init', model: wanted });
     return worker;
   }

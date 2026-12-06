@@ -14,12 +14,16 @@ self.onmessage = async e => {
       enginePromise = null; engineKey = null;
       self.postMessage({ type: 'progress', text: 'Model reset' });
     } else if (m.type === 'init') {
+      var id = m.model;
+      if (!prebuiltAppConfig.model_list.some(function (x) { return x.model_id === id; })) {
+        id = 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'; // safe fallback
+      }
       engineKey = m.model;
-      enginePromise = enginePromise || CreateMLCEngine(m.model, {
+      enginePromise = enginePromise || CreateMLCEngine(id, {
         initProgressCallback: r => self.postMessage({ type: 'progress', text: String(r.text || '') })
       });
       await enginePromise;
-      self.postMessage({ type: 'ready', model: m.model });
+      self.postMessage({ type: 'ready', model: id });
     } else if (m.type === 'generate') {
       const engine = await enginePromise;
       if (!engine) throw new Error('model not loaded');
