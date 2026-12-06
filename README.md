@@ -13,8 +13,15 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v1.8.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.8.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v1.9.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.9.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## v1.9 — read-only document view
+
+- **Read mode**: topbar `Read` / `Edit` toggle (or `Ctrl/Cmd+Shift+R`). Renders the page as a clean, book-like document: large title, typographic headings, styled paragraphs with inline formatting, to-do lists, bullets, callouts, blockquotes, code blocks, dividers, image figures, bookmark cards, and proper tables.
+- **Zero editing surface** in read mode: no contenteditable elements, no insert bar, no block handles — verified in the browser (edit mode 13 contenteditable → read mode 0).
+- Reading controls: serif/sans font toggle, small/medium/large text size, word count, and an `Edit` button to return.
+- Breadcrumbs now use SVG icons too (no raw emoji).
 
 ## v1.8 — all SVG, zero emoji
 

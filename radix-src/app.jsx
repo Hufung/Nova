@@ -411,6 +411,63 @@ function Editor({ state, page, onPatchPage, onBlockChange, onBlockKey, onBlockAc
     {slashPos && <SlashMenu pos={slashPos} onPick={onSlashPick}/>}
   </div>;
 }
+/* ---------- read-only, beautified document view ---------- */
+function ReaderView({ page, state, onEdit }) {
+  const [font, setFont] = useState('sans');
+  const [size, setSize] = useState('medium');
+  const inlineHtml = b => {
+    const runs = (b.meta && b.meta.inline) || [{ t: b.text || '' }];
+    return runsToHtml(runs);
+  };
+  const render = (list, depth = 0) => <div className={'nv-read-children depth-' + Math.min(depth, 3)}>
+    {list.map(b => <React.Fragment key={b.id}>
+      {b.type === 'heading1' && <h1 className="nv-rh1">{Core.plainText(b.text)}</h1>}
+      {b.type === 'heading2' && <h2 className="nv-rh2">{Core.plainText(b.text)}</h2>}
+      {b.type === 'heading3' && <h3 className="nv-rh3">{Core.plainText(b.text)}</h3>}
+      {(b.type === 'text' || b.type === 'heading1' && false) && <p className="nv-rp" dangerouslySetInnerHTML={{__html: inlineHtml(b)}}/>}
+      {b.type === 'todo' && <div className="nv-rtodo"><span className={'nv-rcheck'+(b.checked?' checked':'')}>{b.checked ? <Ico name="checkbox" size={15}/> : <Ico name="bullet" size={15}/>}</span><span className={b.checked?'done':''} dangerouslySetInnerHTML={{__html: inlineHtml(b)}}/></div>}
+      {b.type === 'bullet' && <div className="nv-rbullet"><span className="nv-rdot"/><span dangerouslySetInnerHTML={{__html: inlineHtml(b)}}/></div>}
+      {b.type === 'numbered' && <div className="nv-rnum"><span className="nv-rnummark"/><span dangerouslySetInnerHTML={{__html: inlineHtml(b)}}/></div>}
+      {b.type === 'quote' && <blockquote className="nv-rquote" dangerouslySetInnerHTML={{__html: inlineHtml(b)}}/>}
+      {b.type === 'callout' && <aside className="nv-rcallout"><span className="nv-rcalloutico"><Ico name="bulb" size={18}/></span><div dangerouslySetInnerHTML={{__html: inlineHtml(b)}}/></aside>}
+      {b.type === 'code' && <pre className="nv-rcode"><code>{b.text}</code></pre>}
+      {b.type === 'divider' && <hr className="nv-rhr"/>}
+      {b.type === 'image' && <figure className="nv-rfigure"><img src={b.text} alt="" loading="lazy"/><figcaption>Image</figcaption></figure>}
+      {b.type === 'url' && <a className="nv-rbookmark" href={b.text} target="_blank" rel="noopener">
+        <span className="nv-rbookicon"><Ico name="link" size={20}/></span>
+        <span><strong>{(b.meta && b.meta.title) || b.text}</strong><small>{b.text}</small></span>
+        <Ico name="external" size={16}/></a>}
+      {b.type === 'link' && <p className="nv-rp"><a href={(b.meta && b.meta.url) || '#'} target="_blank" rel="noopener" dangerouslySetInnerHTML={{__html: inlineHtml(b)}}/></p>}
+      {b.type === 'table' && b.meta && b.meta.rows && <div className="nv-rtablewrap"><table className="nv-rtable"><tbody>
+        {b.meta.rows.map((row, ri) => <tr key={ri}>{row.map((cell, ci) => ri === 0 ? <th key={ci}>{cell}</th> : <td key={ci}>{cell}</td>)}</tr>)}
+      </tbody></table></div>}
+      {b.children && b.children.length ? render(b.children, depth + 1) : null}
+    </React.Fragment>)}
+  </div>;
+  const words = (Core.toMarkdown(state) || '').trim().split(/\s+/).filter(Boolean).length;
+  return <div className={'nv-reader font-' + font + ' size-' + size}>
+    <div className="nv-readerbar">
+      <div className="nv-reader-tools">
+        <Tooltip content="Read-only"><span className="nv-readbadge"><Ico name="doc" size={13}/> Read mode</span></Tooltip>
+        <span className="nv-readmeta">{words.toLocaleString()} words</span>
+      </div>
+      <div className="nv-reader-tools">
+        <button className="nv-rtool" onClick={() => setFont(f => f === 'sans' ? 'serif' : 'sans')} title="Toggle serif / sans">{font === 'sans' ? 'Serif' : 'Sans'}</button>
+        <button className="nv-rtool" onClick={() => setSize(s => s === 'small' ? 'medium' : s === 'medium' ? 'large' : 'small')} title="Text size">{size}</button>
+        <button className="nv-rtool primary" onClick={onEdit}><Ico name="code" size={13}/> Edit</button>
+      </div>
+    </div>
+    <article className="nv-readpage">
+      <div className="nv-readicon"><Ico name={page.icon || 'doc'} size={26}/></div>
+      <h1 className="nv-readtitle">{page.title || 'Untitled'}</h1>
+      <div className="nv-readsub">Nova · {new Date(page.updatedAt || Date.now()).toLocaleDateString()}</div>
+      <div className="nv-readrule"/>
+      {render(page.blocks)}
+      <div className="nv-readend">End of document</div>
+    </article>
+  </div>;
+}
+
 function SlashMenu({ pos, onPick }) {
   const [q, setQ] = useState(''); const [sel, setSel] = useState(0);
   const list = SLASH.filter(s => (s[1]+s[2]).toLowerCase().includes(q.toLowerCase()));
@@ -543,6 +600,7 @@ function App() {
   const [state,setState] = useState(load);
   Core.ensurePage(state); // repair empty/corrupt activeId on boot
   const [nav,setNav] = useState('editor');
+  const [viewMode,setViewMode] = useState('edit');
   const [collapsed,setCollapsed] = useState(false);
   const [mobileOpen,setMobileOpen] = useState(false);
   const [slashPos,setSlashPos] = useState(null);
@@ -617,6 +675,7 @@ function App() {
   },[changeBlock,focusBlock]);
   useEffect(()=>{ const h=e=>{
     if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setNav('search');}
+    if((e.metaKey||e.ctrlKey)&&e.shiftKey&&e.key.toLowerCase()==='r'){e.preventDefault();setNav('editor');setViewMode(m=>m==='edit'?'read':'edit');}
     if(e.key==='Escape'){setSlashPos(null);setMobileOpen(false);}
   }; document.addEventListener('keydown',h); return ()=>document.removeEventListener('keydown',h); },[]);
 
@@ -685,7 +744,7 @@ function App() {
   useEffect(() => {
     window.__nova = {
       get state(){ return state; }, core: Core, openPage, newPage, delPage,
-      showView: setNav, get nav(){ return nav; },
+      showView: setNav, get nav(){ return nav; }, get viewMode(){ return viewMode; }, setViewMode,
       toast, reset: doReset, export: doExport, exportPdf: doExportPdf
     };
     return () => { delete window.__nova; };
@@ -707,10 +766,16 @@ function App() {
             <Flex align="center" gap="1" className="nv-crumbs" wrap="nowrap">
               {page && Core.breadcrumbs(state,page).map((anc,i)=><React.Fragment key={anc.id}>
                 {i>0 && <span className="nv-crumbsep">/</span>}
-                <button className="nv-crumb" onClick={()=>openPage(anc.id)}>{anc.icon} {anc.title}</button>
+                <button className="nv-crumb" onClick={()=>openPage(anc.id)}><Ico name={anc.icon||'doc'} size={13}/> {anc.title}</button>
               </React.Fragment>)}
             </Flex>
             <Flex gap="1" align="center">
+              <button className={'nv-modebtn' + (viewMode === 'read' ? ' active' : '')}
+                title="Toggle read / edit (Ctrl+Shift+R)"
+                onClick={()=>setViewMode(m => m === 'edit' ? 'read' : 'edit')}>
+                <Ico name={viewMode === 'edit' ? 'doc' : 'code'} size={14}/>
+                {viewMode === 'edit' ? 'Read' : 'Edit'}
+              </button>
               <Text size="1" color="gray">Saved</Text>
               <Tooltip content="Favorite"><IconButton variant="ghost" size="1" onClick={()=>page&&favPage(page.id)} style={{color:page?.favorite?'var(--amber-9)':undefined}}>{<Ico name="star"/>}</IconButton></Tooltip>
               <DropdownMenu.Root><DropdownMenu.Trigger><IconButton variant="ghost" size="1">{<Ico name="more"/>}</IconButton></DropdownMenu.Trigger>
@@ -728,8 +793,10 @@ function App() {
           </>}
         </header>
         <ScrollArea className="nv-content">
-          {nav==='editor' && page && <Editor state={state} page={page} onPatchPage={patchPage} onBlockChange={changeBlock}
-            onBlockKey={onBlockKey} onBlockAction={blockAction} onInsertBlock={insertBlock} slashPos={slashPos} onSlashPick={onSlashPick} toast={toast}/>}
+          {nav==='editor' && page && (viewMode === 'read'
+            ? <ReaderView key={page.id} page={page} state={state} onEdit={()=>setViewMode('edit')}/>
+            : <Editor state={state} page={page} onPatchPage={patchPage} onBlockChange={changeBlock}
+                onBlockKey={onBlockKey} onBlockAction={blockAction} onInsertBlock={insertBlock} slashPos={slashPos} onSlashPick={onSlashPick} toast={toast}/>)}
           {nav==='home' && <HomeView state={state} onOpen={openPage}/>}
           {nav==='search' && <SearchView state={state} onOpen={openPage}/>}
           {nav==='inbox' && <QuickCaptureView onCapture={capture} recent={[...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5)} onOpen={openPage}/>}
