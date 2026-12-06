@@ -13,8 +13,15 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v1.7.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.7.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v1.8.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.8.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## v1.8 — all SVG, zero emoji
+
+- Every visible icon is now inline SVG: page icons (19-icon picker), sidebar tree, favourites, insert bar, format bar, links, bookmarks, breadcrumbs, export, settings, theme, drag handles — 58 SVG elements in the app shell, **zero emoji characters** in rendered text.
+- Legacy workspaces with emoji page icons still render: old emoji values map to the nearest SVG icon on load.
+- Markdown export/import markers changed from `💡`/`🔗` to plain `[!]` / `[@ title](url)` so exported files stay emoji-free and round-trip correctly.
+- Landing page icons and the SEO title/meta are SVG/text only. Unused legacy `app.js` removed from all shipped bundles.
 
 ## v1.7 — no-Markdown UI, inline formatting, PDF export
 

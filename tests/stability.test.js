@@ -54,7 +54,7 @@ t('sanitizeState rejects corrupt storage and repairs missing fields', () => {
   const fixed = C.sanitizeState({ pages: [{ id: 'p1', title: 'X', blocks: [{ id: 'b1', type: 'text', text: 'hi' }] }], activeId: 'p1', settings: {} });
   assert.ok(fixed);
   assert.strictEqual(fixed.pages[0].blocks[0].children.length, 0);
-  assert.strictEqual(fixed.pages[0].icon, '📄');
+  assert.strictEqual(fixed.pages[0].icon, 'doc');
 });
 
 t('ensurePage creates a page for an empty workspace', () => {

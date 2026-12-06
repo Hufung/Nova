@@ -42,7 +42,7 @@ t('table / url / link survive markdown round trip', () => {
   p.blocks = [tbl, url, link];
   const md = C.toMarkdown(s);
   assert.ok(md.includes('| A | B |'), 'table markdown');
-  assert.ok(md.includes('[🔗 Example](https://example.com/page)'), 'url markdown');
+  assert.ok(md.includes('[@ Example](https://example.com/page)'), 'url markdown');
   assert.ok(md.includes('[read more](https://example.com/read)'), 'link markdown');
   const s2 = C.fromMarkdown(md);
   const types = s2.pages[0].blocks.map(b => b.type);

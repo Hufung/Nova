@@ -13,15 +13,14 @@ import { Core } from './core-bridge';
 const SLASH = [
   ['text','Text','T','Plain paragraph'], ['heading1','Heading 1','H1','Big section heading'],
   ['heading2','Heading 2','H2','Medium heading'], ['heading3','Heading 3','H3','Small heading'],
-  ['todo','To-do','☑','Track tasks with checkbox'], ['bullet','Bulleted list','•','Simple bullets'],
-  ['numbered','Numbered list','1.','Ordered items'], ['quote','Quote','❞','Capture a quotation'],
-  ['code','Code','</>','Monospace code block'], ['callout','Callout','💡','Highlighted note'],
-  ['divider','Divider','—','Visual separator'], ['table','Table','▦','Editable table'],
-  ['image','Image','🖼','Embed an image by URL'],
-  ['url','Web bookmark','🔗','Link card with title'],
-  ['link','Inline link','↗','Link text with URL']
+  ['todo','To-do','checkbox','Track tasks with checkbox'], ['bullet','Bulleted list','bullet','Simple bullets'],
+  ['numbered','Numbered list','1.','Ordered items'], ['quote','Quote','quote','Capture a quotation'],
+  ['code','Code','code','Monospace code block'], ['callout','Callout','bulb','Highlighted note'],
+  ['divider','Divider','divider','Visual separator'], ['table','Table','table','Editable table'],
+  ['image','Image','image','Embed an image by URL'],
+  ['url','Web bookmark','link','Link card with title'],
+  ['link','Inline link','external','Link text with URL']
 ];
-const ICONS = ['📄','📝','📚','🧪','🎯','💡','🔥','⭐','🧠','📊','🎨','🚀','🏠','📌','🧭','🛠️','🎵','🧩'];
 const KEY = 'nova-workspace-v1';
 
 function load() {
@@ -42,23 +41,69 @@ function download(name, text, type='text/plain') {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/* ---------- icons (inline SVG, no deps) ---------- */
-const SVG = {
-  search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>,
-  home: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>,
-  inbox: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 4h16v16H4z"/><path d="M4 14h5l2 3h2l2-3h5"/></svg>,
-  settings: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.08a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.88 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.08a1.7 1.7 0 0 0 1.56-1.1 1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.88.34H9a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.08a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.88V9a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.08a1.7 1.7 0 0 0-1.52 1z"/></svg>,
-  plus: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>,
-  star: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.6 6.5 20.3l1-6.2L3 9.7l6.2-.9z"/></svg>,
-  trash: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg>,
-  chevron: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m9 6 6 6-6 6"/></svg>,
-  download: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>,
-  menu: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>,
-  drag: <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>,
-  sun: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>,
-  moon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>,
-  more: <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>,
+/* icon catalogue — every glyph is SVG, no emoji anywhere */
+const ICO = {
+  doc:      '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/>',
+  note:     '<path d="M5 3h14v18H5z"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  book:     '<path d="M4 4h7a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H4z"/><path d="M20 4h-3a3 3 0 0 0-3 3v14a3 3 0 0 1 3-3h3z"/>',
+  flask:    '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7 15h10"/>',
+  target:   '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+  bulb:     '<path d="M9 18h6M10 22h4"/><path d="M12 2a7 7 0 0 0-4 13v3h8v-3a7 7 0 0 0-4-13z"/>',
+  fire:     '<path d="M12 22c4 0 7-3 7-7 0-3-2-5-3-7-1 3-3 3-3 1 0-3-1-6-3-8-1 5-5 7-5 13 0 5 3 8 7 8z"/>',
+  star:     '<path d="m12 3 2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.6 6.5 20.3l1-6.2L3 9.7l6.2-.9z"/>',
+  brain:    '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 1 5 3 3 0 0 0 4 3V4z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-1 5 3 3 0 0 1-4 3V4z"/>',
+  chart:    '<path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V7M16 16v-8"/>',
+  palette:  '<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 0-4h-1a2 2 0 0 1 0-4h2a4 4 0 0 0 4-4 6 6 0 0 0-6-6z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="8" r="1"/>',
+  rocket:   '<path d="M5 15c-1 2-1 4-1 4s2 0 4-1"/><path d="M9 15l-4-4c3-6 8-8 12-8 0 4-2 9-8 12z"/><circle cx="15" cy="9" r="1.5"/>',
+  home:     '<path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+  pin:      '<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z"/>',
+  compass:  '<circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4z"/>',
+  tools:    '<path d="M14 6a4 4 0 0 0 5 5l-8 8-4-4z"/><path d="M5 19l3-3"/>',
+  music:    '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  puzzle:   '<path d="M10 3h4v2a2 2 0 1 0 4 0h3v4h-2a2 2 0 1 0 0 4h2v4h-4a2 2 0 1 1-4 0V3z"/>',
+  sparkles: '<path d="m12 3 1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8z"/><path d="m19 15 .8 1.8L21.5 18l-1.7.8L19 21l-.8-2.2L16.5 18l1.7-1.2z"/>',
+  checkbox: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  bullet:   '<circle cx="12" cy="12" r="2"/><path d="M5 12h2M17 12h2"/>',
+  numbered: '<path d="M5 8h2V4M4 16h3l-3 4h3"/><path d="M11 7h9M11 17h9"/>',
+  quote:    '<path d="M8 6H5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v2a3 3 0 0 1-3 3"/><path d="M19 6h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v2a3 3 0 0 1-3 3"/>',
+  code:     '<path d="m9 7-5 5 5 5M15 7l5 5-5 5"/>',
+  divider:  '<path d="M4 12h16"/>',
+  table:    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
+  image:    '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
+  link:     '<path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  pdf:      '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><text x="8" y="17" font-size="6" fill="currentColor" stroke="none">PDF</text>',
+  chevronDown:'<path d="m6 9 6 6 6-6"/>',
+  chevronRight:'<path d="m9 6 6 6-6 6"/>',
+  chevronUp:'<path d="m6 15 6-6 6 6"/>',
+  arrowDown:'<path d="M12 4v16m0 0-5-5m5 5 5-5"/>',
+  arrowRight:'<path d="M4 12h16m0 0-5-5m5 5-5 5"/>',
+  plus:     '<path d="M12 5v14M5 12h14"/>',
+  search:   '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  inbox:    '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h5l2 3h4l2-3h5"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19 13a2 2 0 0 0 .4 2.2l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a2 2 0 0 0-2.2-.4 2 2 0 0 0-1.2 1.8V21a2 2 0 1 1-4 0v-.1A2 2 0 0 0 8 19a2 2 0 0 0-2.2.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A2 2 0 0 0 3.4 14 2 2 0 0 0 1.6 13H1a2 2 0 1 1 0-4h.6A2 2 0 0 0 3.4 7a2 2 0 0 0-.4-2.2l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A2 2 0 0 0 8 2.6 2 2 0 0 0 9.2.8V0a2 2 0 1 1 4 0v.8A2 2 0 0 0 14.4 3a2 2 0 0 0 2.2-.4l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A2 2 0 0 0 19.4 8 2 2 0 0 0 21.2 9H22a2 2 0 1 1 0 4h-.8A2 2 0 0 0 19.4 13z" transform="translate(1 1) scale(0.92)"/>',
+  trash:    '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+  menu:     '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  drag:     '<circle cx="9" cy="6" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.6" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.6" fill="currentColor" stroke="none"/>',
+  sun:      '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon:     '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+  more:     '<circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/>'
 };
+function Ico({ name, size = 16, className = '', style }) {
+  const key = ICON[name] || name || 'doc';
+  const d = ICO[key] || ICO.doc;
+  return <svg className={className} style={style} width={size} height={size} viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
+}
+// legacy emoji -> SVG icon key, so old saved workspaces still render
+const ICON = {
+  '📄':'doc','📝':'note','📚':'book','🧪':'flask','🎯':'target','💡':'bulb','🔥':'fire',
+  '⭐':'star','🧠':'brain','📊':'chart','🎨':'palette','🚀':'rocket','🏠':'home','📌':'pin',
+  '🧭':'compass','🛠️':'tools','🛠':'tools','🎵':'music','🧩':'puzzle','👋':'sparkles'
+};
+const ICON_KEYS = Object.keys(ICO).filter(k => !k.includes('chevron') && k !== 'arrowDown' && k !== 'arrowRight' && k !== 'plus' && k !== 'star');
+const ICONS = ['doc','note','book','flask','target','bulb','fire','star','brain','chart','palette','rocket','home','pin','compass','tools','music','puzzle','sparkles'];
 
 /* ---------- sidebar ---------- */
 function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf, collapsed, onCollapse, onNav, nav, mobileOpen, onCloseMobile, toast }) {
@@ -77,11 +122,11 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf,
       <div className={`nv-treeitem ${activeId===p.id?'active':''}`} style={{paddingLeft: 10 + depth*14}}
            onClick={() => { onOpen(p.id); onCloseMobile(); }}
            onContextMenu={e => { e.preventDefault(); if (confirm(`Delete "${p.title||'Untitled'}" and sub-pages?`)) onDelete(p.id); }}>
-        <button className="nv-twist" onClick={e => { e.stopPropagation(); setExpanded(x => ({...x,[p.id]:!open})); }}>{kids.length ? (open?'▾':'▸') : ''}</button>
-        <span className="nv-emoji">{p.icon||'📄'}</span>
+        <button className="nv-twist" onClick={e => { e.stopPropagation(); setExpanded(x => ({...x,[p.id]:!open})); }}>{kids.length ? <Ico name={open?'chevronDown':'chevronRight'} size={12}/> : null}</button>
+        <span className="nv-emoji"><Ico name={p.icon||'doc'} size={18}/></span>
         <span className="nv-tlabel">{p.title||'Untitled'}</span>
-        <Tooltip content="Add sub-page"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onNew(p.id); }}>＋</button></Tooltip>
-        <Tooltip content="Favorite"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onFav(p.id); }}>{p.favorite?'★':'☆'}</button></Tooltip>
+        <Tooltip content="Add sub-page"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onNew(p.id); }}><Ico name="plus" size={14}/></button></Tooltip>
+        <Tooltip content="Favorite"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onFav(p.id); }}><Ico name="star" size={14} style={{fill:p.favorite?'currentColor':'none'}}/></button></Tooltip>
       </div>
       {kids.length > 0 && open && kids.map(c => row(c, depth+1))}
     </React.Fragment>;
@@ -95,27 +140,27 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf,
         <Tooltip content="Collapse sidebar"><IconButton variant="ghost" size="1" onClick={onCollapse}>«</IconButton></Tooltip>
       </Flex>
       <nav className="nv-nav">
-        {navBtn('search','Search',SVG.search,'⌘K')}
-        {navBtn('home','Home',SVG.home)}
-        {navBtn('inbox','Quick Capture',SVG.inbox)}
+        {navBtn('search','Search',<Ico name="search"/>,'⌘K')}
+        {navBtn('home','Home',<Ico name="home"/>)}
+        {navBtn('inbox','Quick Capture',<Ico name="inbox"/>)}
       </nav>
       <ScrollArea className="nv-sidelists">
         <div className="nv-seclabel">FAVORITES</div>
         {favs.length ? favs.map(p => row(p,0)) : <Text size="1" color="gray" className="nv-empty">none yet</Text>}
         <Separator size="4" my="3"/>
         <Flex align="center" justify="between"><div className="nv-seclabel">PRIVATE</div>
-          <Tooltip content="New page"><IconButton size="1" variant="ghost" onClick={() => onNew(null)}>{SVG.plus}</IconButton></Tooltip>
+          <Tooltip content="New page"><IconButton size="1" variant="ghost" onClick={() => onNew(null)}>{<Ico name="plus"/>}</IconButton></Tooltip>
         </Flex>
         {roots.map(p => row(p,0))}
       </ScrollArea>
       <div className="nv-sidefoot">
         {navBtn('guide','Markdown guide',<Kbd size="1">M↓</Kbd>)}
-        {navBtn('settings','Settings',SVG.settings)}
+        {navBtn('settings','Settings',<Ico name="settings"/>)}
         <button className="nv-navitem" onClick={onExportPdf}>
-          <span className="nv-navico">📄</span><span>Export · PDF</span>
+          <span className="nv-navico"><Ico name="pdf" size={16}/></span><span>Export · PDF</span>
         </button>
         <button className="nv-navitem" onClick={() => { download('nova-workspace.md', Core.toMarkdown(state),'text/markdown'); toast('Markdown exported'); }}>
-          <span className="nv-navico">{SVG.download}</span><span>Export · Markdown</span>
+          <span className="nv-navico">{<Ico name="download"/>}</span><span>Export · Markdown</span>
         </button>
       </div>
     </aside>
@@ -153,13 +198,13 @@ function FormatBar({ block, onChange, onClose, pos }) {
     <span className="nv-formatsep"/>
     {['#fff1a8','#b9f0c4','#ffd6d6'].map(c =>
       <button key={c} title={'Highlight ' + c} onMouseDown={e=>{e.preventDefault();color(c,'highlight');}}
-        style={{background:c}}>▨</button>)}
+        style={{background:c}}><Ico name="palette" size={14}/></button>)}
     <span className="nv-formatsep"/>
     <button title="Make link" onMouseDown={e => {
       e.preventDefault();
       const url = window.prompt('Link URL (https://…)');
       if (url) apply('url', url);
-    }}>🔗</button>
+    }}><Ico name="link" size={15}/></button>
     <button title="Close" onMouseDown={e=>{e.preventDefault();onClose();}}>×</button>
   </div>;
 }
@@ -235,29 +280,29 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
       {/* touch: one button opens the action menu; no cramped 5-icon row */}
       <DropdownMenu.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenu.Trigger>
-          <button className="nv-handle-mobile" aria-label="Block actions">{SVG.drag}</button>
+          <button className="nv-handle-mobile" aria-label="Block actions">{<Ico name="drag"/>}</button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Content align="start" sideOffset="4">
-          <DropdownMenu.Item onSelect={() => onAction('add',block.id)}>＋ Add block below</DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => onAction('drag',block.id)}>⇩ Move down</DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => onAction('indent',block.id)}>⌄ Indent</DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => onAction('outdent',block.id)}>⌃ Outdent</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => onAction('add',block.id)}><Ico name="plus" size={13}/> Add block below</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => onAction('drag',block.id)}><Ico name="arrowDown" size={13}/> Move down</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => onAction('indent',block.id)}><Ico name="chevronDown" size={13}/> Indent</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => onAction('outdent',block.id)}><Ico name="chevronUp" size={13}/> Outdent</DropdownMenu.Item>
           <DropdownMenu.Separator />
-          <DropdownMenu.Item color="red" onSelect={() => onAction('delete',block.id)}>{SVG.trash} Delete</DropdownMenu.Item>
+          <DropdownMenu.Item color="red" onSelect={() => onAction('delete',block.id)}>{<Ico name="trash"/>} Delete</DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Root>
       {/* desktop: full handle row in the left gutter, only on hover/focus */}
       <div className="nv-handle-desktop">
-        <Tooltip content="Add block below"><button onClick={() => onAction('add',block.id)}>＋</button></Tooltip>
-        <Tooltip content="Move down"><button onClick={() => onAction('drag',block.id)}>{SVG.drag}</button></Tooltip>
+        <Tooltip content="Add block below"><button onClick={() => onAction('add',block.id)}><Ico name="plus" size={14}/></button></Tooltip>
+        <Tooltip content="Move down"><button onClick={() => onAction('drag',block.id)}>{<Ico name="drag"/>}</button></Tooltip>
         <Tooltip content="Indent (Tab)"><button onClick={() => onAction('indent',block.id)}>⌄</button></Tooltip>
         <Tooltip content="Outdent (Shift+Tab)"><button onClick={() => onAction('outdent',block.id)}>⌃</button></Tooltip>
-        <Tooltip content="Delete"><button onClick={() => onAction('delete',block.id)}>{SVG.trash}</button></Tooltip>
+        <Tooltip content="Delete"><button onClick={() => onAction('delete',block.id)}>{<Ico name="trash"/>}</button></Tooltip>
       </div>
     </div>
     {type==='todo' && <input type="checkbox" checked={!!block.checked} onChange={e => onChange(block.id,{checked:e.target.checked})}/>}
     {(type==='bullet'||type==='numbered') && <span className="nv-bullet">{type==='bullet'?'•':'1.'}</span>}
-    {type==='callout' && <span style={{marginRight:6}}>💡</span>}
+    {type==='callout' && <span style={{marginRight:6}}><Ico name="bulb" size={16}/></span>}
     {structured ? <RichBlock block={block} onChange={onChange}/> :
     <div ref={ref} contentEditable suppressContentEditableWarning spellCheck={false}
       className="nv-blockcontent" style={handleStyle}
@@ -296,8 +341,8 @@ function RichBlock({ block, onChange }) {
           </td>)}</tr>)}
       </tbody></table>
       <div className="nv-table-actions">
-        <button onClick={() => onChange(block.id, { meta: { ...meta, rows: [...rows, rows[0].map(()=>'')] } })}>＋ row</button>
-        <button onClick={() => onChange(block.id, { meta: { ...meta, rows: rows.map(r => [...r, '']) } })}>＋ column</button>
+        <button onClick={() => onChange(block.id, { meta: { ...meta, rows: [...rows, rows[0].map(()=>'')] } })}><Ico name="plus" size={12}/> row</button>
+        <button onClick={() => onChange(block.id, { meta: { ...meta, rows: rows.map(r => [...r, '']) } })}><Ico name="plus" size={12}/> column</button>
       </div>
     </div>;
   }
@@ -311,20 +356,20 @@ function RichBlock({ block, onChange }) {
   }
   if (block.type === 'url') {
     return <div className="nv-bookmark">
-      <div className="nv-bookmark-icon">🔗</div>
+      <div className="nv-bookmark-icon"><Ico name="link" size={22}/></div>
       <div className="nv-bookmark-body">
         <input placeholder="Title" value={meta.title || ''} onChange={e => onChange(block.id, { meta: { ...meta, title: e.target.value } })} />
         <input placeholder="https://example.com" value={block.text || ''} onChange={e => onChange(block.id, { text: e.target.value })} />
       </div>
-      {(meta.title || block.text) && <a href={block.text} target="_blank" rel="noopener noreferrer" className="nv-bookmark-open">↗</a>}
+      {(meta.title || block.text) && <a href={block.text} target="_blank" rel="noopener noreferrer" className="nv-bookmark-open"><Ico name="external" size={16}/></a>}
     </div>;
   }
   if (block.type === 'link') {
     return <div className="nv-inline-link">
       <input placeholder="Link text" value={block.text || ''} onChange={e => onChange(block.id, { text: e.target.value })} />
-      <span>→</span>
+      <Ico name="chevronRight" size={12}/>
       <input placeholder="https://…" value={meta.url || ''} onChange={e => onChange(block.id, { meta: { ...meta, url: e.target.value } })} />
-      {(meta.url || block.text) && <a href={meta.url} target="_blank" rel="noopener noreferrer">↗ Open</a>}
+      {(meta.url || block.text) && <a href={meta.url} target="_blank" rel="noopener noreferrer"><Ico name="external" size={13}/> Open</a>}
     </div>;
   }
   return null;
@@ -343,9 +388,9 @@ function Editor({ state, page, onPatchPage, onBlockChange, onBlockKey, onBlockAc
   }
   return <div className="nv-pagewrap">
     <Dialog.Root open={iconDialog} onOpenChange={setIconDialog}>
-      <Dialog.Trigger><button className="nv-pageicon">{page.icon||'📄'}</button></Dialog.Trigger>
+      <Dialog.Trigger><button className="nv-pageicon"><Ico name={page.icon||'doc'} size={22}/></button></Dialog.Trigger>
       <Dialog.Content className="nv-dialog"><Dialog.Title>Change page icon</Dialog.Title>
-        <div className="nv-icon-grid">{ICONS.map(i => <button key={i} onClick={() => { onPatchPage({icon:i}); setIconDialog(false); }}>{i}</button>)}</div>
+        <div className="nv-icon-grid">{ICONS.map(i => <button key={i} title={i} onClick={() => { onPatchPage({icon:i}); setIconDialog(false); }}><Ico name={i} size={20}/></button>)}</div>
         <Dialog.Close><Button variant="soft">Close</Button></Dialog.Close>
       </Dialog.Content>
     </Dialog.Root>
@@ -354,15 +399,15 @@ function Editor({ state, page, onPatchPage, onBlockChange, onBlockKey, onBlockAc
       onKeyDown={onTitleKey}/>
     <div className="nv-insertbar" aria-label="Insert blocks without Markdown">
       <span className="nv-insertlabel">Insert</span>
-      {[['text','T','Text'],['heading1','H1','Heading'],['todo','☑','To-do'],['bullet','•','Bullet'],
-        ['quote','❞','Quote'],['code','</>','Code'],['table','▦','Table'],['image','🖼','Image'],
-        ['url','🔗','Web link'],['link','↗','Link text'],['divider','—','Divider']].map(([type,ico,label]) =>
+      {[['text','text','Text'],['heading1','doc','Heading'],['todo','checkbox','To-do'],['bullet','bullet','Bullet'],
+        ['quote','quote','Quote'],['code','code','Code'],['table','table','Table'],['image','image','Image'],
+        ['url','link','Web link'],['link','external','Link text'],['divider','divider','Divider']].map(([type,ico,label]) =>
         <Tooltip content={label} key={type}>
-          <button className="nv-insertbtn" title={label} onClick={() => onInsertBlock(type)}>{ico}<span>{label}</span></button>
+          <button className="nv-insertbtn" title={label} onClick={() => onInsertBlock(type)}><Ico name={ico} size={15}/><span>{label}</span></button>
         </Tooltip>)}
     </div>
     <div className="nv-blocks">{renderBlocks(page.blocks)}</div>
-    <button className="nv-addblock" onClick={() => onBlockAction('addEnd',null)}>＋ Click to add a block</button>
+    <button className="nv-addblock" onClick={() => onBlockAction('addEnd',null)}><Ico name="plus" size={14}/> Click to add a block</button>
     {slashPos && <SlashMenu pos={slashPos} onPick={onSlashPick}/>}
   </div>;
 }
@@ -391,7 +436,7 @@ function HomeView({ state, onOpen }) {
   const pages = [...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt);
   return <div className="nv-pagewrap"><Heading size="7" mb="1">Home</Heading><Text color="gray">All your pages, on this device.</Text>
     <div className="nv-cards">{pages.map(p => <Card key={p.id} variant="outline" className="nv-card" onClick={()=>onOpen(p.id)}>
-      <div className="nv-cardico">{p.icon||'📄'}</div><Heading size="4" truncate>{p.title||'Untitled'}</Heading>
+      <div className="nv-cardico"><Ico name={p.icon||'doc'} size={18}/></div><Heading size="4" truncate>{p.title||'Untitled'}</Heading>
       <Text size="1" color="gray">{formatEdited(p.updatedAt)}</Text>
     </Card>)}</div>
   </div>;
@@ -401,15 +446,15 @@ function SearchView({ state, onOpen }) {
   const recent = useMemo(()=>[...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5),[state]);
   return <div className="nv-pagewrap"><Heading size="7" mb="4">Search</Heading>
     <TextField.Root size="3" placeholder="Search pages and blocks…" value={q} onChange={e=>setQ(e.target.value)}>
-      <TextField.Slot>{SVG.search}</TextField.Slot></TextField.Root>
+      <TextField.Slot>{<Ico name="search"/>}</TextField.Slot></TextField.Root>
     {!q && <Box mt="5"><Heading size="3" color="gray" mb="2">Recent pages</Heading>
-      {recent.map(p => <button key={p.id} className="nv-res" onClick={()=>onOpen(p.id)}><span>{p.icon||'📄'}</span> {p.title||'Untitled'}</button>)}
+      {recent.map(p => <button key={p.id} className="nv-res" onClick={()=>onOpen(p.id)}><span><Ico name={p.icon||'doc'} size={18}/></span> {p.title||'Untitled'}</button>)}
       <Text size="1" color="gray" as="p" mt="3">Tip: press ⌘K / Ctrl+K from anywhere to search.</Text>
     </Box>}
     {q && !results.length && <Callout.Root color="gray" mt="4"><Callout.Text>No results for “{q}”</Callout.Text></Callout.Root>}
     {results.map(r => <Box key={r.page.id} mt="5">
       <Heading size="2" color="gray" mb="2">{r.page.icon} {r.page.title}</Heading>
-      {r.titleHit && <button className="nv-res" onClick={()=>onOpen(r.page.id)}><span>📄</span> Page title</button>}
+      {r.titleHit && <button className="nv-res" onClick={()=>onOpen(r.page.id)}><Ico name="doc" size={14}/> Page title</button>}
       {r.blocks.map((b,i)=><button key={i} className="nv-res" onClick={()=>onOpen(r.page.id)}><span>≡</span> <Text color="gray" truncate>{b.text}</Text></button>)}
     </Box>)}
   </div>;
@@ -423,7 +468,7 @@ function SettingsView({ state, onTheme, onImport, onExport, onReset }) {
       <Flex gap="2" wrap="wrap"><Button variant="soft" onClick={onImport}>Import Markdown</Button>
         <Button variant="soft" onClick={onExport}>Export Markdown</Button>
         <Button color="red" variant="soft" onClick={()=>setConfirmReset(true)}>Reset workspace</Button></Flex></Flex>
-    <Callout.Root color="blue"><Callout.Icon>{SVG.home}</Callout.Icon><Callout.Text>
+    <Callout.Root color="blue"><Callout.Icon>{<Ico name="home"/>}</Callout.Icon><Callout.Text>
       <Strong>Nova</Strong> keeps data in this browser's localStorage. No account, no server, no telemetry.
     </Callout.Text></Callout.Root>
     <AlertDialog.Root open={confirmReset} onOpenChange={setConfirmReset}>
@@ -437,8 +482,8 @@ function SettingsView({ state, onTheme, onImport, onExport, onReset }) {
 }
 function SegmentedControl({value,onChange}) {
   return <div className="nv-seg">
-    <button className={value==='light'?'active':''} onClick={()=>onChange('light')}>{SVG.sun} Light</button>
-    <button className={value==='dark'?'active':''} onClick={()=>onChange('dark')}>{SVG.moon} Dark</button>
+    <button className={value==='light'?'active':''} onClick={()=>onChange('light')}>{<Ico name="sun"/>} Light</button>
+    <button className={value==='dark'?'active':''} onClick={()=>onChange('dark')}>{<Ico name="moon"/>} Dark</button>
   </div>;
 }
 function formatEdited(ts) {
@@ -462,7 +507,7 @@ function QuickCaptureView({ onCapture, recent, onOpen }) {
       <Flex gap="2" mt="3" justify="end"><Text size="1" color="gray">⌘/Ctrl + Enter</Text><Button onClick={submit}>Capture note</Button></Flex>
     </Box>
     <Box mt="6"><Heading size="4" mb="2">Recently edited</Heading>
-      {recent.length ? recent.map(p => <button key={p.id} className="nv-res" onClick={()=>onOpen(p.id)}><span>{p.icon||'📄'}</span> {p.title||'Untitled'}</button>)
+      {recent.length ? recent.map(p => <button key={p.id} className="nv-res" onClick={()=>onOpen(p.id)}><span><Ico name={p.icon||'doc'} size={18}/></span> {p.title||'Untitled'}</button>)
         : <Text color="gray" size="2">No pages yet.</Text>}
     </Box>
   </div>;
@@ -485,7 +530,7 @@ function MarkdownGuideView({ onClose }) {
       </tbody></table>
     </Card>
     <Callout.Root color="blue" mt="5"><Callout.Text>
-      <Strong>Tables</Strong> — add with <code>/table</code>, click any cell to edit, use <code>＋ row</code> / <code>＋ column</code> to grow it. Exports to standard Markdown table syntax.
+      <Strong>Tables</Strong> — add with <code>/table</code>, click any cell to edit, use <code><Ico name="plus" size={12}/> row</code> / <code><Ico name="plus" size={12}/> column</code> to grow it. Exports to standard Markdown table syntax.
     </Callout.Text></Callout.Root>
     <Callout.Root color="green" mt="3"><Callout.Text>
       <Strong>Images & links</Strong> — <code>/image</code> embeds by URL; <code>/url</code> makes a clickable bookmark card; <code>/link</code> makes labelled link text. All round-trip through Markdown export/import.
@@ -653,9 +698,9 @@ function App() {
         onExportPdf={doExportPdf}
         onCollapse={()=>setCollapsed(c=>!c)} onNav={setNav} onCloseMobile={()=>setMobileOpen(false)} toast={toast}/>
       <div className="nv-main">
-        <div className="nv-mobilebar"><IconButton variant="ghost" onClick={()=>setMobileOpen(true)}>{SVG.menu}</IconButton>
+        <div className="nv-mobilebar"><IconButton variant="ghost" onClick={()=>setMobileOpen(true)}>{<Ico name="menu"/>}</IconButton>
           <Text weight="bold" size="2">{{editor:page?.title||'Nova',home:'Home',search:'Search',inbox:'Quick Capture',settings:'Settings',guide:'Markdown guide'}[nav]||'Nova'}</Text>
-          <IconButton variant="ghost" onClick={()=>newPage(null)}>{SVG.plus}</IconButton></div>
+          <IconButton variant="ghost" onClick={()=>newPage(null)}>{<Ico name="plus"/>}</IconButton></div>
         <header className="nv-topbar">
           {collapsed && <Tooltip content="Expand sidebar"><IconButton variant="ghost" size="1" onClick={()=>setCollapsed(false)}>»</IconButton></Tooltip>}
           {nav === 'editor' ? <>
@@ -667,14 +712,14 @@ function App() {
             </Flex>
             <Flex gap="1" align="center">
               <Text size="1" color="gray">Saved</Text>
-              <Tooltip content="Favorite"><IconButton variant="ghost" size="1" onClick={()=>page&&favPage(page.id)} style={{color:page?.favorite?'var(--amber-9)':undefined}}>{SVG.star}</IconButton></Tooltip>
-              <DropdownMenu.Root><DropdownMenu.Trigger><IconButton variant="ghost" size="1">{SVG.more}</IconButton></DropdownMenu.Trigger>
+              <Tooltip content="Favorite"><IconButton variant="ghost" size="1" onClick={()=>page&&favPage(page.id)} style={{color:page?.favorite?'var(--amber-9)':undefined}}>{<Ico name="star"/>}</IconButton></Tooltip>
+              <DropdownMenu.Root><DropdownMenu.Trigger><IconButton variant="ghost" size="1">{<Ico name="more"/>}</IconButton></DropdownMenu.Trigger>
                 <DropdownMenu.Content>
-                  <DropdownMenu.Item onSelect={doExport}>↧ Export Markdown</DropdownMenu.Item>
-                  <DropdownMenu.Item onSelect={doExportPdf}>📄 Export PDF</DropdownMenu.Item>
-                  <DropdownMenu.Item onSelect={()=>setNav('settings')}>{SVG.settings} Settings</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={doExport}><Ico name="download" size={14}/> Export Markdown</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={doExportPdf}><Ico name="pdf" size={14}/> Export PDF</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={()=>setNav('settings')}>{<Ico name="settings"/>} Settings</DropdownMenu.Item>
                   <DropdownMenu.Separator/>
-                  <DropdownMenu.Item color="red" onSelect={()=>page&&delPage(page.id)}>{SVG.trash} Delete page</DropdownMenu.Item>
+                  <DropdownMenu.Item color="red" onSelect={()=>page&&delPage(page.id)}>{<Ico name="trash"/>} Delete page</DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Root>
             </Flex>

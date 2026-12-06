@@ -28,7 +28,7 @@
     return {
       id: uid('p'),
       title: title || 'Untitled',
-      icon: '📄',
+      icon: 'doc',
       parentId: parentId || null,
       blocks: [newBlock('text', '')],
       createdAt: Date.now(),
@@ -39,7 +39,7 @@
 
   function createInitial() {
     var p = newPage('Getting Started');
-    p.icon = '👋';
+    p.icon = 'sparkles';
     p.blocks = [
       newBlock('heading1', 'Welcome to Nova'),
       newBlock('text', 'A local-first workspace. Everything you write stays on this device.'),
@@ -79,7 +79,7 @@
 
   function clonePage(p) {
     return {
-      id: p.id, title: p.title || 'Untitled', icon: p.icon || '📄',
+      id: p.id, title: p.title || 'Untitled', icon: p.icon || 'doc',
       parentId: p.parentId || null, blocks: (p.blocks || []).map(cloneBlock),
       createdAt: p.createdAt || Date.now(), updatedAt: p.updatedAt || Date.now(),
       favorite: !!p.favorite, _collapsed: !!p._collapsed
@@ -117,7 +117,7 @@
       if (!blocks.length) blocks = [newBlock('text', '')];
       pages.push({
         id: p.id, title: typeof p.title === 'string' ? p.title : 'Untitled',
-        icon: p.icon || '📄', parentId: p.parentId || null,
+        icon: p.icon || 'doc', parentId: p.parentId || null,
         blocks: blocks, createdAt: p.createdAt || Date.now(),
         updatedAt: p.updatedAt || Date.now(), favorite: !!p.favorite,
         _collapsed: !!p._collapsed
@@ -298,9 +298,9 @@
           else if (b.type === 'quote') lines.push(pad + '> ' + t);
           else if (b.type === 'code') lines.push(pad + '```\n' + t + '\n```');
           else if (b.type === 'divider') lines.push(pad + '---');
-          else if (b.type === 'callout') lines.push(pad + '> 💡 ' + t);
+          else if (b.type === 'callout') lines.push(pad + '> [!] ' + t);
           else if (b.type === 'image') lines.push(pad + '![](' + t + ')');
-          else if (b.type === 'url') lines.push(pad + '[🔗 ' + (b.meta && b.meta.title ? b.meta.title : t) + '](' + t + ')');
+          else if (b.type === 'url') lines.push(pad + '[@ ' + (b.meta && b.meta.title ? b.meta.title : t) + '](' + t + ')');
           else if (b.type === 'link') lines.push(pad + '[' + t + '](' + ((b.meta && b.meta.url) || '') + ')');
           else if (b.type === 'table') {
             var rows = (b.meta && b.meta.rows) || [['', ''], ['', '']];
@@ -383,11 +383,11 @@
       }
       else if (/^- /.test(line)) b = newBlock('bullet', line.slice(2));
       else if (/^\d+\. /.test(line)) b = newBlock('numbered', line.replace(/^\d+\. /, ''));
-      else if (/^> 💡 /.test(line)) b = newBlock('callout', line.slice(6));
+      else if (/^> \[!\] /.test(line)) b = newBlock('callout', line.slice(6));
       else if (/^> /.test(line)) b = newBlock('quote', line.slice(2));
       else if (/^!\[\]\(.*\)$/.test(line)) b = newBlock('image', line.slice(4, -1));
-      else if (/^\[🔗 ([^\]]*)\]\((.*)\)$/.test(line)) {
-        var mu = /^\[🔗 ([^\]]*)\]\((.*)\)$/.exec(line);
+      else if (/^\[@ ([^\]]*)\]\((.*)\)$/.test(line)) {
+        var mu = /^\[@ ([^\]]*)\]\((.*)\)$/.exec(line);
         b = newBlock('url', mu[2]); b.meta = { title: mu[1] };
       }
       else if (/^\[([^\]]*)\]\((.*)\)$/.test(line)) {
