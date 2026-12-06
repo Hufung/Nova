@@ -1,7 +1,7 @@
-CACHE = 'nova-v3-landing'
+CACHE = 'nova-v4-pdf'
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll([
-    './', './index.html', './radix-theme.css', './radix-app.js', './core.js',
+    './', './index.html', './radix-theme.css', './radix-app.js', './pdf-vendor.js', './core.js',
     './app.js', './style.css', './manifest.webmanifest',
     './icon-192.png', './icon-512.png'
   ])).then(() => self.skipWaiting()))

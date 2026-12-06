@@ -61,7 +61,7 @@ const SVG = {
 };
 
 /* ---------- sidebar ---------- */
-function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, collapsed, onCollapse, onNav, nav, mobileOpen, onCloseMobile, toast }) {
+function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf, collapsed, onCollapse, onNav, nav, mobileOpen, onCloseMobile, toast }) {
   const [expanded, setExpanded] = useState({});
   const roots = state.pages.filter(p => !p.parentId);
   const favs = state.pages.filter(p => p.favorite);
@@ -111,6 +111,9 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, collapsed, o
       <div className="nv-sidefoot">
         {navBtn('guide','Markdown guide',<Kbd size="1">M↓</Kbd>)}
         {navBtn('settings','Settings',SVG.settings)}
+        <button className="nv-navitem" onClick={onExportPdf}>
+          <span className="nv-navico">📄</span><span>Export · PDF</span>
+        </button>
         <button className="nv-navitem" onClick={() => { download('nova-workspace.md', Core.toMarkdown(state),'text/markdown'); toast('Markdown exported'); }}>
           <span className="nv-navico">{SVG.download}</span><span>Export · Markdown</span>
         </button>
@@ -119,19 +122,104 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, collapsed, o
   </>;
 }
 
+/* Floating format bar: appears when text inside a block is selected. */
+function FormatBar({ block, onChange, onClose, pos }) {
+  const apply = (key, value) => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+    const el = document.querySelector(`#root [data-id="${block.id}"] .nv-blockcontent`);
+    if (!el) return;
+    const range = sel.getRangeAt(0);
+    if (!el.contains(range.commonAncestorContainer)) return;
+    // Character offsets within the block (plain-text coordinates).
+    const pre = range.cloneRange(); pre.selectNodeContents(el); pre.setEnd(range.startContainer, range.startOffset);
+    const start = pre.toString().length;
+    const len = range.toString().length;
+    const runs = Core.runFromBlock(block);
+    const next = Core.setRunFormat(runs, start, start + len, key, value);
+    onChange(block.id, { text: Core.plainText(next), meta: { ...(block.meta||{}), inline: next } });
+    sel.removeAllRanges();
+  };
+  const color = (value, key) => apply(key, value);
+  return <div className="nv-formatbar" style={{left:(pos&&pos.x)||0,top:(pos&&pos.y)||0}} onMouseDown={e => e.preventDefault()}>
+    <button title="Bold" onMouseDown={e=>{e.preventDefault();apply('b',true);}}><b>B</b></button>
+    <button title="Italic" onMouseDown={e=>{e.preventDefault();apply('i',true);}}><i>I</i></button>
+    <button title="Underline" onMouseDown={e=>{e.preventDefault();apply('u',true);}}><u>U</u></button>
+    <button title="Strikethrough" onMouseDown={e=>{e.preventDefault();apply('s',true);}}><s>S</s></button>
+    <span className="nv-formatsep"/>
+    {['#e5484d','#2383e2','#30a46c','#e2a336'].map(c =>
+      <button key={c} title={'Text colour ' + c} onMouseDown={e=>{e.preventDefault();color(c,'color');}}
+        style={{color:c}}><b>A</b></button>)}
+    <span className="nv-formatsep"/>
+    {['#fff1a8','#b9f0c4','#ffd6d6'].map(c =>
+      <button key={c} title={'Highlight ' + c} onMouseDown={e=>{e.preventDefault();color(c,'highlight');}}
+        style={{background:c}}>▨</button>)}
+    <span className="nv-formatsep"/>
+    <button title="Make link" onMouseDown={e => {
+      e.preventDefault();
+      const url = window.prompt('Link URL (https://…)');
+      if (url) apply('url', url);
+    }}>🔗</button>
+    <button title="Close" onMouseDown={e=>{e.preventDefault();onClose();}}>×</button>
+  </div>;
+}
+
+/* Convert contentEditable HTML back into runs (best-effort, text-preserving). */
+function parseInlineHtml(html) {
+  const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
+  const out = [];
+  function walk(node, style) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (node.nodeValue) out.push(Object.assign({ t: node.nodeValue }, style));
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const tag = node.tagName.toLowerCase();
+    const s = Object.assign({}, style);
+    if (tag === 'b' || tag === 'strong') s.b = true;
+    if (tag === 'i' || tag === 'em') s.i = true;
+    if (tag === 'u') s.u = true;
+    if (tag === 's' || tag === 'strike') s.s = true;
+    if (tag === 'a') s.url = node.getAttribute('href') || '';
+    if (node.style && node.style.color) s.color = node.style.color;
+    if (node.style && node.style.backgroundColor) s.highlight = node.style.backgroundColor;
+    for (const child of node.childNodes) walk(child, s);
+    if (tag === 'br') out.push({ t: '\n' });
+  }
+  const root = doc.body.firstChild;
+  if (root) for (const child of root.childNodes) walk(child, {});
+  return Core.mergeRuns(out);
+}
+function runsToHtml(runs) {
+  return (runs || []).map(r => {
+    let html = (r.t || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+    if (r.b) html = '<b>' + html + '</b>';
+    if (r.i) html = '<i>' + html + '</i>';
+    if (r.u) html = '<u>' + html + '</u>';
+    if (r.s) html = '<s>' + html + '</s>';
+    if (r.color) html = '<span style="color:' + r.color + '">' + html + '</span>';
+    if (r.highlight) html = '<span style="background-color:' + r.highlight + '">' + html + '</span>';
+    if (r.url) html = '<a href="' + r.url + '" target="_blank" rel="noopener">' + html + '</a>';
+    return html;
+  }).join('');
+}
+
 /* ---------- block ---------- */
 function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, children }) {
   const ref = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [formatBar, setFormatBar] = useState(null);
+  const inline = (block.meta && block.meta.inline) || null;
   useEffect(() => { if (block._focus && ref.current) { ref.current.focus(); onChange(block.id,{_focus:false},true); } }, [block._focus]);
-  // Uncontrolled contentEditable: write textContent ONLY when the element is not focused.
-  // Writing React children on every keystroke resets the caret and duplicates lines in mobile browsers.
+  // Uncontrolled contentEditable: write HTML ONLY while the element is not focused.
+  // Writing during focus resets the caret and duplicates lines in mobile browsers.
   useEffect(() => {
     const el = ref.current;
-    if (el && document.activeElement !== el && el.textContent !== (block.text || '')) {
-      el.textContent = block.text || '';
-    }
-  }, [block.text, block.id]);
+    if (!el) return;
+    if (document.activeElement === el) return;
+    const html = inline ? runsToHtml(inline) : (block.text || '');
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }, [block.text, block.id, inline]);
   const type = block.type;
   const handleStyle = {
     text:{minHeight:'1.5em'}, heading1:{fontSize:30,fontWeight:700,lineHeight:1.25,marginTop:16},
@@ -177,10 +265,19 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
       onInput={e => {
         const raw = e.currentTarget.innerText.replace(/\n$/, '');
         const md = Core.markdownShortcut(raw);
-        if (md && type === 'text') { onChange(block.id, { type: md.type, text: md.text }); e.currentTarget.textContent = md.text; }
-        else if (raw !== block.text) onChange(block.id,{text:raw});
+        if (md && type === 'text') { onChange(block.id, { type: md.type, text: md.text, meta: { ...(block.meta||{}), inline: null } }); e.currentTarget.textContent = md.text; }
+        else if (raw !== block.text) onChange(block.id,{text:raw, meta: { ...(block.meta||{}), inline: null }});
       }}
+      onMouseUp={e => {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.toString().trim()) {
+          const r = e.currentTarget.getBoundingClientRect();
+          setFormatBar({ x: Math.max(8, Math.min(r.left, window.innerWidth - 460)), y: Math.max(60, r.top - 46) });
+        } else setFormatBar(null);
+      }}
+      onBlur={() => setTimeout(() => setFormatBar(null), 200)}
       onKeyDown={e => onKey(e,block.id,ref.current)} />}
+    {formatBar && <FormatBar block={block} onChange={onChange} onClose={()=>setFormatBar(null)} pos={formatBar}/>}
     {children}
   </div>;
 }
@@ -234,7 +331,7 @@ function RichBlock({ block, onChange }) {
 }
 
 /* ---------- editor ---------- */
-function Editor({ state, page, onPatchPage, onBlockChange, onBlockKey, onBlockAction, onSlash, slashPos, onSlashPick, onTitleKey, toast }) {
+function Editor({ state, page, onPatchPage, onBlockChange, onBlockKey, onBlockAction, onInsertBlock, onSlash, slashPos, onSlashPick, onTitleKey, toast }) {
   const titleRef = useRef(null);
   useEffect(() => { if (titleRef.current && titleRef.current.innerText !== (page.title||'')) titleRef.current.innerText = page.title||''; }, [page.id, page.title]);
   const [iconDialog, setIconDialog] = useState(false);
@@ -255,6 +352,15 @@ function Editor({ state, page, onPatchPage, onBlockChange, onBlockKey, onBlockAc
     <h1 ref={titleRef} className="nv-title" contentEditable suppressContentEditableWarning spellCheck={false}
       data-placeholder="Untitled" onInput={e => onPatchPage({title:e.currentTarget.innerText.replace(/\n$/,'')})}
       onKeyDown={onTitleKey}/>
+    <div className="nv-insertbar" aria-label="Insert blocks without Markdown">
+      <span className="nv-insertlabel">Insert</span>
+      {[['text','T','Text'],['heading1','H1','Heading'],['todo','☑','To-do'],['bullet','•','Bullet'],
+        ['quote','❞','Quote'],['code','</>','Code'],['table','▦','Table'],['image','🖼','Image'],
+        ['url','🔗','Web link'],['link','↗','Link text'],['divider','—','Divider']].map(([type,ico,label]) =>
+        <Tooltip content={label} key={type}>
+          <button className="nv-insertbtn" title={label} onClick={() => onInsertBlock(type)}>{ico}<span>{label}</span></button>
+        </Tooltip>)}
+    </div>
     <div className="nv-blocks">{renderBlocks(page.blocks)}</div>
     <button className="nv-addblock" onClick={() => onBlockAction('addEnd',null)}>＋ Click to add a block</button>
     {slashPos && <SlashMenu pos={slashPos} onPick={onSlashPick}/>}
@@ -372,7 +478,7 @@ function MarkdownGuideView({ onClose }) {
     ['[text](url)', 'Markdown link (on import)'], ['![](url)', 'Markdown image (on import)']
   ];
   return <div className="nv-pagewrap"><Heading size="7" mb="1">Markdown guide</Heading>
-    <Text color="gray">Type these at the start of any text block and press space or just keep typing — Nova converts them instantly. Use <Kbd>/</Kbd> for the full block menu.</Text>
+    <Text color="gray">You don't need to know Markdown: use the <Strong>Insert</Strong> bar above your page to add any block with a button, and select text to get the formatting toolbar (bold, italic, colour, highlight, link). The shortcuts below are optional power-user conveniences.</Text>
     <Card variant="outline" mt="5" className="nv-guide-card">
       <table className="nv-guide-table"><thead><tr><th>Type</th><th>Becomes</th></tr></thead><tbody>
         {rows.map(r => <tr key={r[0]}><td><code>{r[0]}</code></td><td>{r[1]}</td></tr>)}
@@ -425,6 +531,16 @@ function App() {
   const patchPage = useCallback(patch => editActive(p => { Object.assign(p,patch); p.updatedAt=Date.now(); }),[editActive]);
   const changeBlock = useCallback((id,patch) => editActive(p => { if(Core.updateBlock({pages:[p]},p.id,id,patch)) p.updatedAt=Date.now(); }),[editActive]);
   const focusBlock = useCallback(id => setTimeout(()=>{ const el=document.querySelector(`#root [data-id="${id}"] [contenteditable]`); if(el)el.focus(); },40),[]);
+  const insertBlock = useCallback(type => {
+    let b;
+    if (type === 'table') b = Core.newTable(2, 2);
+    else if (type === 'url') { b = Core.newBlock('url',''); b.meta = { title:'' }; }
+    else if (type === 'link') { b = Core.newBlock('link',''); b.meta = { url:'' }; }
+    else b = Core.newBlock(type, '');
+    editActive(p => { p.blocks.push(b); p.updatedAt = Date.now(); });
+    if (type !== 'divider') focusBlock(b.id);
+    toast('Inserted ' + type);
+  }, [editActive, focusBlock, toast]);
   const blockAction = useCallback((action,id) => {
     if(!page)return;
     if(action==='addEnd'){ const b=Core.newBlock('text',''); editActive(p=>{ p.blocks.push(b); }); focusBlock(b.id); }
@@ -461,6 +577,46 @@ function App() {
 
   const doExport=()=>{ download('nova-workspace.md',Core.toMarkdown(state),'text/markdown;charset=utf-8'); toast('Markdown exported'); };
   const onImport=e=>{ const f=e.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{const s=Core.fromMarkdown(String(r.result)); setState(s); setNav('editor'); toast(`Imported ${s.pages.length} pages`);}catch{toast('Import failed');} }; r.readAsText(f); };
+  const doExportPdf = () => {
+    try {
+      const api = window.jspdf;
+      if (!api || !api.jsPDF) { toast('PDF library not loaded'); return; }
+      const doc = new api.jsPDF({ unit: 'mm', format: 'a4' });
+      const W = 210, M = 18, CW = W - M * 2;
+      let y = M;
+      const ensure = (h) => { if (y + h > 285) { doc.addPage(); y = M; } };
+      const clean = (s) => String(s || '').replace(/[^\x20-\x7E\n]/g, m => m === '\n' ? m : '').replace(/\t/g,'  ');
+      doc.setFont('helvetica','bold'); doc.setFontSize(22);
+      doc.text(clean(page ? page.title : 'Nova'), M, y); y += 12;
+      doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(120);
+      doc.text('Exported from Nova — ' + new Date().toLocaleString(), M, y); y += 9;
+      doc.setTextColor(40);
+      const writeLines = (blocks, depth) => {
+        blocks.forEach(b => {
+          const text = clean(Core.plainText(b.text) || (b.meta && b.meta.inline ? Core.plainText(b.meta.inline) : ''));
+          const size = b.type === 'heading1' ? 16 : b.type === 'heading2' ? 13 : b.type === 'heading3' ? 11 : 10;
+          ensure(size + 6);
+          doc.setFont('helvetica', b.type.indexOf('heading')===0 ? 'bold' : 'normal');
+          doc.setFontSize(size);
+          const prefix = b.type === 'todo' ? (b.checked ? '[x] ' : '[ ] ')
+            : b.type === 'bullet' ? '• ' : b.type === 'numbered' ? '1. '
+            : b.type === 'quote' ? '  “' : b.type === 'callout' ? '> ' : '';
+          const suffix = b.type === 'quote' ? '”' : '';
+          const wrapped = doc.splitTextToSize(prefix + text + suffix, CW - depth * 6);
+          wrapped.forEach(line => { ensure(6); doc.text(line, M + depth * 6, y); y += size * 0.5 + 2; });
+          if (b.type === 'table' && b.meta && b.meta.rows) {
+            const body = b.meta.rows.map(row => row.map(cell => clean(cell)));
+            try { api.autoTable ? doc.autoTable({ head: [body[0]], body: body.slice(1), startY: y, margin: { left: M }, theme: 'grid' }) : null; } catch (e) {}
+            y = (doc.lastAutoTable && doc.lastAutoTable.finalY) ? doc.lastAutoTable.finalY + 8 : y + 12;
+          }
+          if (b.children && b.children.length) writeLines(b.children, depth + 1);
+        });
+      };
+      if (page) writeLines(page.blocks, 0);
+      doc.save((page ? page.title : 'nova') + '.pdf');
+      toast('PDF exported');
+    } catch (e) { toast('PDF export failed: ' + e.message); }
+  };
   const doReset=()=>{ setState(Core.createInitial()); setNav('editor'); toast('Workspace reset'); };
   const capture = useCallback(text => {
     const p = Core.newPage(text.slice(0, 60) || 'Quick note');
@@ -485,7 +641,7 @@ function App() {
     window.__nova = {
       get state(){ return state; }, core: Core, openPage, newPage, delPage,
       showView: setNav, get nav(){ return nav; },
-      toast, reset: doReset, export: doExport
+      toast, reset: doReset, export: doExport, exportPdf: doExportPdf
     };
     return () => { delete window.__nova; };
   }, [state, nav, openPage, newPage, delPage, toast, doReset, doExport]);
@@ -494,6 +650,7 @@ function App() {
     <div className="nv-shell">
       <Sidebar state={state} activeId={state.activeId} nav={nav} collapsed={collapsed} mobileOpen={mobileOpen}
         onOpen={openPage} onNew={newPage} onDelete={delPage} onFav={favPage}
+        onExportPdf={doExportPdf}
         onCollapse={()=>setCollapsed(c=>!c)} onNav={setNav} onCloseMobile={()=>setMobileOpen(false)} toast={toast}/>
       <div className="nv-main">
         <div className="nv-mobilebar"><IconButton variant="ghost" onClick={()=>setMobileOpen(true)}>{SVG.menu}</IconButton>
@@ -513,7 +670,8 @@ function App() {
               <Tooltip content="Favorite"><IconButton variant="ghost" size="1" onClick={()=>page&&favPage(page.id)} style={{color:page?.favorite?'var(--amber-9)':undefined}}>{SVG.star}</IconButton></Tooltip>
               <DropdownMenu.Root><DropdownMenu.Trigger><IconButton variant="ghost" size="1">{SVG.more}</IconButton></DropdownMenu.Trigger>
                 <DropdownMenu.Content>
-                  <DropdownMenu.Item onSelect={doExport}>{SVG.download} Export Markdown</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={doExport}>↧ Export Markdown</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={doExportPdf}>📄 Export PDF</DropdownMenu.Item>
                   <DropdownMenu.Item onSelect={()=>setNav('settings')}>{SVG.settings} Settings</DropdownMenu.Item>
                   <DropdownMenu.Separator/>
                   <DropdownMenu.Item color="red" onSelect={()=>page&&delPage(page.id)}>{SVG.trash} Delete page</DropdownMenu.Item>
@@ -526,7 +684,7 @@ function App() {
         </header>
         <ScrollArea className="nv-content">
           {nav==='editor' && page && <Editor state={state} page={page} onPatchPage={patchPage} onBlockChange={changeBlock}
-            onBlockKey={onBlockKey} onBlockAction={blockAction} slashPos={slashPos} onSlashPick={onSlashPick} toast={toast}/>}
+            onBlockKey={onBlockKey} onBlockAction={blockAction} onInsertBlock={insertBlock} slashPos={slashPos} onSlashPick={onSlashPick} toast={toast}/>}
           {nav==='home' && <HomeView state={state} onOpen={openPage}/>}
           {nav==='search' && <SearchView state={state} onOpen={openPage}/>}
           {nav==='inbox' && <QuickCaptureView onCapture={capture} recent={[...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5)} onOpen={openPage}/>}

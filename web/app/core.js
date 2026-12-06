@@ -456,6 +456,57 @@
     block.meta.rows.forEach(function (row) { row.push(''); });
   }
 
+  /* Inline rich text: array of runs, e.g. [{t:'hello',b:true},{t:' world'}]. */
+  function plainText(runs) {
+    if (!runs) return '';
+    if (typeof runs === 'string') return runs;
+    return runs.map(function (r) { return r.t || ''; }).join('');
+  }
+  function runFromBlock(block) {
+    var txt = block.text || '';
+    var inline = block.meta && block.meta.inline;
+    if (inline && inline.length) return inline;
+    return [{ t: txt }];
+  }
+  function setRunFormat(runs, start, end, key, value) {
+    // Split runs at [start,end) and toggle/set a format flag. Indexes are in plain text coordinates.
+    runs = runs && runs.length ? runs.map(function (r) { return Object.assign({}, r); }) : [{ t: '' }];
+    var pieces = [], pos = 0;
+    runs.forEach(function (r) {
+      var len = (r.t || '').length, a = pos, b = pos + len;
+      var cuts = [a, b];
+      if (start > a && start < b) cuts.push(start);
+      if (end > a && end < b) cuts.push(end);
+      cuts = cuts.filter(function (v, i) { return cuts.indexOf(v) === i; }).sort(function (x, y) { return x - y; });
+      for (var i = 0; i < cuts.length - 1; i++) {
+        var s = cuts[i], e = cuts[i + 1];
+        var seg = Object.assign({}, r, { t: r.t.slice(s - a, e - a) });
+        if (s >= start && e <= end && (e > start || s < end)) {
+          if (key === 'color' || key === 'highlight') seg[key] = value;
+          else {
+            var next = value !== undefined ? value : !seg[key];
+            if (next) seg[key] = next; else delete seg[key];
+          }
+        }
+        pieces.push(seg);
+      }
+      pos = b;
+    });
+    return mergeRuns(pieces);
+  }
+  function mergeRuns(runs) {
+    var out = [];
+    runs.forEach(function (r) {
+      var prev = out[out.length - 1];
+      var same = prev && ['b','i','u','s'].every(function (k) { return !!prev[k] === !!r[k]; }) &&
+        ['h','color','highlight','url'].every(function (k) { return (prev[k]||'') === (r[k]||''); });
+      if (same) {
+        prev.t += r.t;
+      } else out.push(Object.assign({}, r));
+    });
+    return out.filter(function (r) { return (r.t || '').length > 0; });
+  }
+
   var api = {
     uid: uid, newBlock: newBlock, newPage: newPage, createInitial: createInitial,
     getPage: getPage, activePage: activePage, addPage: addPage, deletePage: deletePage,
@@ -466,7 +517,9 @@
     editPage: editPage, cloneBlock: cloneBlock, clonePage: clonePage,
     sanitizeState: sanitizeState, ensurePage: ensurePage,
     markdownShortcut: markdownShortcut, newTable: newTable,
-    setCell: setCell, addTableRow: addTableRow, addTableColumn: addTableColumn
+    setCell: setCell, addTableRow: addTableRow, addTableColumn: addTableColumn,
+    plainText: plainText, runFromBlock: runFromBlock,
+    setRunFormat: setRunFormat, mergeRuns: mergeRuns
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -74,6 +74,24 @@ html,body,#root { height:100%; margin:0; }
 .nv-addblock { border:0;background:none;color:var(--gray-9);padding:9px 2px;width:100%;text-align:left;cursor:pointer;border-radius:5px;font:inherit;font-size:14px; }
 .nv-addblock:hover { background:var(--gray-a3); }
 
+/* visible insert bar (no Markdown knowledge needed) */
+.nv-insertbar { display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0 0 14px;padding:8px 10px;
+  border:1px solid var(--gray-a6);border-radius:9px;background:var(--gray-1); }
+.nv-insertlabel { font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--gray-9);text-transform:uppercase;margin-right:4px; }
+.nv-insertbtn { display:inline-flex;align-items:center;gap:5px;border:1px solid var(--gray-a6);background:var(--color-surface);
+  border-radius:6px;padding:5px 9px;cursor:pointer;font-size:13px;color:var(--gray-12);min-height:30px; }
+.nv-insertbtn span { font-size:12px; }
+.nv-insertbtn:hover { background:var(--accent-a3);border-color:var(--accent-a6); }
+
+/* floating format bar on text selection */
+.nv-formatbar { position:fixed;z-index:120;display:flex;align-items:center;gap:2px;padding:5px 7px;
+  background:var(--color-surface);border:1px solid var(--gray-a7);border-radius:9px;
+  box-shadow:0 8px 30px rgba(0,0,0,.2); }
+.nv-formatbar button { border:0;background:none;border-radius:5px;padding:4px 7px;cursor:pointer;
+  font-size:13px;color:var(--gray-12);min-width:26px;min-height:26px; }
+.nv-formatbar button:hover { background:var(--gray-a4); }
+.nv-formatsep { width:1px;height:18px;background:var(--gray-a6);margin:0 3px; }
+
 /* structured blocks: table / image / url / link */
 .nv-tablewrap { flex:1;min-width:0;overflow-x:auto;padding:6px 0; }
 .nv-table { border-collapse:collapse;width:100%;font-size:14px; }

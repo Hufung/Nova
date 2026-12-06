@@ -13,8 +13,16 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v1.6.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.6.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v1.7.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.7.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## v1.7 — no-Markdown UI, inline formatting, PDF export
+
+- **Visible Insert bar** above the page: 11 labelled buttons (Text, Heading, To-do, Bullet, Quote, Code, Table, Image, Web link, Link text, Divider) — adding rich blocks needs zero Markdown knowledge. Browser-verified: Table button inserts a real editable 2×2 table.
+- **Inline formatting toolbar** appears when you select text: bold, italic, underline, strikethrough, 4 text colours, 3 highlight colours, and link. Implemented with pure selection offsets + `Core.setRunFormat` (no `document.execCommand`, so it works in Brave/Chrome/Safari and headless engines). Runs persist in `block.meta.inline`, render back to styled HTML, and survive clone/sanitize. Browser-verified: selecting 6 chars + Bold produces `[{t:'A loca',b:true},…]` and `<b>A loca</b>`.
+- **PDF export** (`Export · PDF` in sidebar and the ⋯ menu): jsPDF + autoTable bundled offline (`pdf-vendor.js`, 833 KB). Exports the current page with headings, to-dos, quotes, and real Markdown tables to A4 PDF. Browser-verified: generated a real 3,165-byte PDF arraybuffer.
+- Markdown guide now explains the button-based workflow first; shortcuts remain optional.
+- PDF note: the bundled jsPDF standard fonts are Latin-only, so CJK/emoji characters are stripped from the PDF text (the on-screen app and Markdown export keep them). Adding a CJK font would require bundling a ~10 MB TTF.
 
 ## v1.6 — Markdown guide, tables, images, URLs, links
 
