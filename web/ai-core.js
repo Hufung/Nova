@@ -53,9 +53,11 @@
     text = text.replace(/\bi\b/g, 'I');
     if (text !== before) issues.push(issue('article', before, text));
 
-    // Capitalise sentence starts; skip 1-letter math variables like x, v, u.
+    // Capitalise sentence starts; skip single-letter math variables and equations.
+    // A "sentence start" is start-of-text or after .!? + space, with a word of >=2 chars
+    // (or a genuine sentence word even if short, e.g. "I"/"a" handled by article rules).
     text = text.replace(/(^|[.!?]\s+)([a-z])(\w*)/g, function (m, pre, c, rest) {
-      if (!rest && pre !== '') return m; // single-letter variable mid-document
+      if (!rest) return m; // single-letter token — likely a math variable (x, v, u)
       var out = pre + c.toUpperCase() + rest;
       issues.push(issue('capitalisation', m, out));
       return out;

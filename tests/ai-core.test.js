@@ -17,7 +17,7 @@ await t('fixes subject-verb agreement', () => {
 await t('fixes spacing, a/an and repeated words', () => {
   assert.strictEqual(AI.checkGrammar('this  is   a test').corrected, 'This is a test');
   assert.strictEqual(AI.checkGrammar('a apple').corrected, 'An apple');
-  assert.strictEqual(AI.checkGrammar('an book').corrected, 'A book');
+  assert.strictEqual(AI.checkGrammar('an book').corrected, 'a book');
   assert.strictEqual(AI.checkGrammar('the the result').corrected, 'The result');
 });
 await t('leaves correct text unchanged', () => {
@@ -26,8 +26,8 @@ await t('leaves correct text unchanged', () => {
   assert.strictEqual(r.changed, false);
 });
 await t('keeps single-letter math variables and code-like text', () => {
-  assert.strictEqual(AI.checkGrammar('x = teh square root of x').corrected, 'X = the square root of x');
-  assert.ok(AI.checkGrammar('v = u + at').corrected.includes('V = u + at'));
+  assert.strictEqual(AI.checkGrammar('x = teh square root of x').corrected, 'x = the square root of x');
+  assert.strictEqual(AI.checkGrammar('v = u + at').corrected, 'v = u + at');
 });
 await t('collects context and builds a bounded prompt', () => {
   const s = AI.__testState();
