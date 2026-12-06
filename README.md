@@ -13,8 +13,18 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v1.9.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.9.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v2.0.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v2.0.0.apk` (release asset) | Signed, minSdk 24, 74 MB (bundles Vosk model). Sideload with `pm install`. |
+
+## v2.0 — local AI writing (no server, no API key)
+
+- **AI Studio** in the sidebar: pick a local Qwen model, paste text, and run **Continue / Summarise / Rewrite / Fix grammar / Dictate**. Every result lands in a preview with **Insert / Replace / Copy / Retry** — nothing is written without your approval.
+- **Three Qwen tiers** via WebLLM (WebGPU): `Qwen2.5-0.5B-Instruct` (~945 MB VRAM, fast), `Qwen2.5-1.5B-Instruct` (~1.63 GB, default), `Qwen2.5-3B-Instruct` (~2.5 GB, power). The chosen tier persists in localStorage. Weights download from HuggingFace once, then run locally.
+- **Offline fallback**: no WebGPU? Grammar, summary, and continue still work instantly via pure rule-based logic (`web/ai-core.js`), a JS port of MathKey's on-device `Grammar.java`. The UI shows which engine produced each result.
+- **Dictation**: Android app bundles Vosk (`libvosk.so` + 40 MB model, 21 asset files) for fully offline speech-to-text via the `NovaAndroid` JS bridge. Desktop/Chrome uses Whisper-tiny through Transformers.js in the worker.
+- **Performance**: WebLLM + Whisper live only in the lazy Web Worker (`ai-worker.js`, 6.7 MB); the main app bundle stays at 451 KB.
+- Math-aware grammar: single-letter variables (`x`, `v`, `u`) and equations are preserved.
+- Tests: core 6, stability 9, perf, pressure 10, markdown 5, richtext 6, ai-core 9 — all pass. Browser-verified AI Studio, Qwen chips, offline grammar path and preview; WebGPU inference needs a manual GPU-device check.
 
 ## v1.9 — read-only document view
 
