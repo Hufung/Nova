@@ -13,8 +13,18 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v1.5.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.5.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v1.6.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.6.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## v1.6 — Markdown guide, tables, images, URLs, links
+
+- **Markdown input shortcuts** — typing `# `, `## `, `### `, `- `, `[] `, `1. `, `> `, three backticks, `---` at the start of a text block converts it to the matching block instantly. Pure `Core.markdownShortcut()` with 5 unit tests.
+- **Editable table block** (`/table`) — 2×2 grid, click any cell to edit, `＋ row` / `＋ column` to grow; exports to standard Markdown table syntax and imports back with cell values intact.
+- **Image block** (`/image`) — paste an image URL, embedded with live preview.
+- **Web bookmark block** (`/url`) — editable title + URL with an open-in-new-tab button; exports to `[🔗 title](url)`.
+- **Inline link block** (`/link`) — label + URL fields with open button; exports to `[label](url)`.
+- **Markdown guide view** (sidebar, labelled `M↓`) — 16-row cheat sheet covering every shortcut plus the new blocks, with tips for table/image/link.
+- `[text](url)` and `![](url)` in imported Markdown become link/image blocks.
 
 ## v1.5 — mobile text-overlap fix (Brave screenshot)
 

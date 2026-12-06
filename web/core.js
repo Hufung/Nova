@@ -10,7 +10,7 @@
   }
 
   var BLOCK_TYPES = ['text', 'heading1', 'heading2', 'heading3', 'todo', 'bullet',
-    'numbered', 'quote', 'code', 'divider', 'toggle', 'callout', 'image', 'table'];
+    'numbered', 'quote', 'code', 'divider', 'toggle', 'callout', 'image', 'table', 'url', 'link'];
 
   function newBlock(type, text) {
     return {
@@ -300,6 +300,15 @@
           else if (b.type === 'divider') lines.push(pad + '---');
           else if (b.type === 'callout') lines.push(pad + '> 💡 ' + t);
           else if (b.type === 'image') lines.push(pad + '![](' + t + ')');
+          else if (b.type === 'url') lines.push(pad + '[🔗 ' + (b.meta && b.meta.title ? b.meta.title : t) + '](' + t + ')');
+          else if (b.type === 'link') lines.push(pad + '[' + t + '](' + ((b.meta && b.meta.url) || '') + ')');
+          else if (b.type === 'table') {
+            var rows = (b.meta && b.meta.rows) || [['', ''], ['', '']];
+            rows.forEach(function (row, ri) {
+              lines.push(pad + '| ' + row.join(' | ') + ' |');
+              if (ri === 0) lines.push(pad + '| ' + row.map(function(){ return '---'; }).join(' | ') + ' |');
+            });
+          }
           else lines.push(pad + t);
           if (b.children) walk(b.children, depth + 1);
         });
@@ -317,6 +326,20 @@
     state.pages = [];
     var cur = null;
     var codeBuf = null;
+    var tableBuf = null; // { block, headerDone }
+    function addTableRowTo(buf, line) {
+      var cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (s) { return s.trim(); });
+      if (cells.length === 1 && /^[\s:-]+$/.test(cells[0])) return; // separator row
+      // separator row like | --- | --- |
+      if (cells.every(function (c) { return /^:?-+:?$/.test(c) && c.length > 0; })) { buf.headerDone = true; return; }
+      buf.block.meta = buf.block.meta || {};
+      if (!buf.block.meta.rows) buf.block.meta.rows = [];
+      buf.block.meta.rows.push(cells);
+    }
+    function flushTable() {
+      if (tableBuf && tableBuf.block.meta.rows.length) addBlock(tableBuf.block, tableBuf.depth);
+      tableBuf = null;
+    }
     var indentStack = []; // depth -> block whose children receive deeper lines
     function addBlock(b, depth) {
       if (depth <= 0 || !indentStack.length) { cur.blocks.push(b); return; }
@@ -338,9 +361,16 @@
         return;
       }
       if (/^# /.test(line)) {
+        flushTable();
         cur = newPage(line.slice(2).trim()); state.pages.push(cur); indentStack = []; return;
       }
       if (!cur) return;
+      if (/^\|/.test(line.trim())) {
+        if (!tableBuf) tableBuf = { block: newBlock('table',''), depth: depth, headerDone: false };
+        addTableRowTo(tableBuf, line.trim());
+        return;
+      }
+      flushTable();
       if (/^```/.test(line.trim())) { codeBuf = []; return; }
       if (/^===/.test(line.trim())) return; // page separator
       var b = null;
@@ -356,6 +386,14 @@
       else if (/^> 💡 /.test(line)) b = newBlock('callout', line.slice(6));
       else if (/^> /.test(line)) b = newBlock('quote', line.slice(2));
       else if (/^!\[\]\(.*\)$/.test(line)) b = newBlock('image', line.slice(4, -1));
+      else if (/^\[🔗 ([^\]]*)\]\((.*)\)$/.test(line)) {
+        var mu = /^\[🔗 ([^\]]*)\]\((.*)\)$/.exec(line);
+        b = newBlock('url', mu[2]); b.meta = { title: mu[1] };
+      }
+      else if (/^\[([^\]]*)\]\((.*)\)$/.test(line)) {
+        var ml = /^\[([^\]]*)\]\((.*)\)$/.exec(line);
+        b = newBlock('link', ml[1]); b.meta = { url: ml[2] };
+      }
       else if (/^---\s*$/.test(line)) b = newBlock('divider', '');
       else if (line.trim()) b = newBlock('text', line);
       if (b) {
@@ -364,10 +402,58 @@
         indentStack.length = depth + 1;
       }
     });
+    flushTable();
     if (codeBuf !== null && cur) addBlock(newBlock('code', codeBuf.join('\n')), 0);
     if (!state.pages.length) state.pages.push(newPage('Untitled'));
     state.activeId = state.pages[0].id;
     return state;
+  }
+
+  /* Markdown input shortcuts: "# " -> heading, "- " -> bullet, "[] " -> todo, "> " -> quote, "```" -> code. */
+  var MD_SHORTCUTS = [
+    ['# ', 'heading1'], ['## ', 'heading2'], ['### ', 'heading3'],
+    ['- ', 'bullet'], ['* ', 'bullet'], ['[] ', 'todo'], ['[ ] ', 'todo'],
+    ['1. ', 'numbered'], ['> ', 'quote'], ['```', 'code'], ['---', 'divider']
+  ];
+  function markdownShortcut(text) {
+    if (!text) return null;
+    for (var i = 0; i < MD_SHORTCUTS.length; i++) {
+      if (text.indexOf(MD_SHORTCUTS[i][0]) === 0) {
+        return { type: MD_SHORTCUTS[i][1], text: text.slice(MD_SHORTCUTS[i][0].length) };
+      }
+    }
+    return null;
+  }
+
+  function newTable(rows, cols) {
+    rows = rows || 2; cols = cols || 2;
+    var grid = [];
+    for (var r = 0; r < rows; r++) {
+      var row = [];
+      for (var c = 0; c < cols; c++) row.push('');
+      grid.push(row);
+    }
+    var b = newBlock('table', '');
+    b.meta = { rows: grid };
+    return b;
+  }
+
+  function setCell(block, r, c, value) {
+    if (!block.meta) block.meta = {};
+    if (!block.meta.rows) block.meta.rows = [['', ''], ['', '']];
+    while (block.meta.rows.length <= r) block.meta.rows.push(block.meta.rows[0].map(function(){return '';}));
+    while (block.meta.rows[r].length <= c) block.meta.rows[r].push('');
+    block.meta.rows[r][c] = value;
+  }
+
+  function addTableRow(block) {
+    if (!block.meta || !block.meta.rows) return;
+    block.meta.rows.push(block.meta.rows[0].map(function(){ return ''; }));
+  }
+
+  function addTableColumn(block) {
+    if (!block.meta || !block.meta.rows) return;
+    block.meta.rows.forEach(function (row) { row.push(''); });
   }
 
   var api = {
@@ -378,7 +464,9 @@
     search: search, breadcrumbs: breadcrumbs, toMarkdown: toMarkdown,
     fromMarkdown: fromMarkdown, BLOCK_TYPES: BLOCK_TYPES,
     editPage: editPage, cloneBlock: cloneBlock, clonePage: clonePage,
-    sanitizeState: sanitizeState, ensurePage: ensurePage
+    sanitizeState: sanitizeState, ensurePage: ensurePage,
+    markdownShortcut: markdownShortcut, newTable: newTable,
+    setCell: setCell, addTableRow: addTableRow, addTableColumn: addTableColumn
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

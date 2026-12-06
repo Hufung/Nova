@@ -74,6 +74,31 @@ html,body,#root { height:100%; margin:0; }
 .nv-addblock { border:0;background:none;color:var(--gray-9);padding:9px 2px;width:100%;text-align:left;cursor:pointer;border-radius:5px;font:inherit;font-size:14px; }
 .nv-addblock:hover { background:var(--gray-a3); }
 
+/* structured blocks: table / image / url / link */
+.nv-tablewrap { flex:1;min-width:0;overflow-x:auto;padding:6px 0; }
+.nv-table { border-collapse:collapse;width:100%;font-size:14px; }
+.nv-table td { border:1px solid var(--gray-a6);padding:6px 9px;min-width:70px;outline:none; }
+.nv-table td:focus { box-shadow:inset 0 0 0 2px var(--accent-a5); }
+.nv-table-actions { display:flex;gap:8px;margin-top:6px; }
+.nv-table-actions button { border:1px solid var(--gray-a6);background:none;border-radius:5px;padding:3px 9px;cursor:pointer;font-size:12px;color:var(--gray-11); }
+.nv-table-actions button:hover { background:var(--gray-a3); }
+.nv-media { flex:1;min-width:0; }
+.nv-media img { max-width:100%;max-height:420px;border-radius:8px;display:block;margin-bottom:8px; }
+.nv-urlinput,.nv-bookmark input,.nv-inline-link input { width:100%;box-sizing:border-box;border:1px solid var(--gray-a6);border-radius:6px;padding:6px 9px;background:var(--color-background);color:var(--gray-12);font:inherit;font-size:13px;outline:none; }
+.nv-urlinput:focus,.nv-bookmark input:focus,.nv-inline-link input:focus { border-color:var(--accent-8); }
+.nv-bookmark { flex:1;min-width:0;display:flex;gap:10px;align-items:center;border:1px solid var(--gray-a6);border-radius:8px;padding:10px;background:var(--gray-1); }
+.nv-bookmark-icon { font-size:24px; }
+.nv-bookmark-body { flex:1;display:flex;flex-direction:column;gap:5px;min-width:0; }
+.nv-bookmark-open { color:var(--accent-11);font-size:18px;text-decoration:none; }
+.nv-inline-link { flex:1;min-width:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap; }
+.nv-inline-link input { flex:1;min-width:130px; }
+.nv-inline-link a { color:var(--accent-11);font-size:13px;white-space:nowrap;text-decoration:none; }
+.nv-guide-card { padding:14px 18px; }
+.nv-guide-table { width:100%;border-collapse:collapse;font-size:14px; }
+.nv-guide-table th { text-align:left;color:var(--gray-9);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--gray-a6); }
+.nv-guide-table td { padding:7px 8px;border-bottom:1px solid var(--gray-a3); }
+.nv-guide-table code { font-size:12px; }
+
 /* slash */
 .nv-slash { position:fixed;z-index:100;width:300px;background:var(--color-surface);border:1px solid var(--gray-a7);
   border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:8px; }

@@ -16,8 +16,10 @@ const SLASH = [
   ['todo','To-do','☑','Track tasks with checkbox'], ['bullet','Bulleted list','•','Simple bullets'],
   ['numbered','Numbered list','1.','Ordered items'], ['quote','Quote','❞','Capture a quotation'],
   ['code','Code','</>','Monospace code block'], ['callout','Callout','💡','Highlighted note'],
-  ['divider','Divider','—','Visual separator'], ['table','Table','▦','Simple table block'],
-  ['image','Image','🖼','Embed an image URL']
+  ['divider','Divider','—','Visual separator'], ['table','Table','▦','Editable table'],
+  ['image','Image','🖼','Embed an image by URL'],
+  ['url','Web bookmark','🔗','Link card with title'],
+  ['link','Inline link','↗','Link text with URL']
 ];
 const ICONS = ['📄','📝','📚','🧪','🎯','💡','🔥','⭐','🧠','📊','🎨','🚀','🏠','📌','🧭','🛠️','🎵','🧩'];
 const KEY = 'nova-workspace-v1';
@@ -107,6 +109,7 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, collapsed, o
         {roots.map(p => row(p,0))}
       </ScrollArea>
       <div className="nv-sidefoot">
+        {navBtn('guide','Markdown guide',<Kbd size="1">M↓</Kbd>)}
         {navBtn('settings','Settings',SVG.settings)}
         <button className="nv-navitem" onClick={() => { download('nova-workspace.md', Core.toMarkdown(state),'text/markdown'); toast('Markdown exported'); }}>
           <span className="nv-navico">{SVG.download}</span><span>Export · Markdown</span>
@@ -137,6 +140,7 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
     code:{fontFamily:'ui-monospace,Menlo,monospace',fontSize:14,background:'var(--gray-2)',padding:12,borderRadius:6,whiteSpace:'pre-wrap'},
     callout:{background:'var(--accent-2)',padding:12,borderRadius:6}, divider:{display:'none'}
   }[type] || {};
+  const structured = ['table','image','url','link'].indexOf(type) >= 0;
   if (type === 'divider') return <div className="nv-block" data-id={block.id}><Separator size="4" my="4"/></div>;
   return <div className={`nv-block ${block.checked?'checked':''}`} data-id={block.id}>
     <div className="nv-handle">
@@ -166,13 +170,67 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
     {type==='todo' && <input type="checkbox" checked={!!block.checked} onChange={e => onChange(block.id,{checked:e.target.checked})}/>}
     {(type==='bullet'||type==='numbered') && <span className="nv-bullet">{type==='bullet'?'•':'1.'}</span>}
     {type==='callout' && <span style={{marginRight:6}}>💡</span>}
+    {structured ? <RichBlock block={block} onChange={onChange}/> :
     <div ref={ref} contentEditable suppressContentEditableWarning spellCheck={false}
       className="nv-blockcontent" style={handleStyle}
       data-placeholder={type==='text'?"Type '/' for commands":''}
-      onInput={e => { const v = e.currentTarget.innerText.replace(/\n$/, ''); if (v !== block.text) onChange(block.id,{text:v}); }}
-      onKeyDown={e => onKey(e,block.id,ref.current)} />
+      onInput={e => {
+        const raw = e.currentTarget.innerText.replace(/\n$/, '');
+        const md = Core.markdownShortcut(raw);
+        if (md && type === 'text') { onChange(block.id, { type: md.type, text: md.text }); e.currentTarget.textContent = md.text; }
+        else if (raw !== block.text) onChange(block.id,{text:raw});
+      }}
+      onKeyDown={e => onKey(e,block.id,ref.current)} />}
     {children}
   </div>;
+}
+
+/* structured blocks: editable table, image, bookmark, link */
+function RichBlock({ block, onChange }) {
+  const meta = block.meta || {};
+  if (block.type === 'table') {
+    const rows = meta.rows || [['',''],['','']];
+    return <div className="nv-tablewrap">
+      <table className="nv-table"><tbody>
+        {rows.map((row, r) => <tr key={r}>{row.map((cell, c) =>
+          <td key={c} contentEditable suppressContentEditableWarning
+            onBlur={e => onChange(block.id, { meta: { ...meta, rows: rows.map((rr, ri) => rr.map((cc, ci) => (ri===r&&ci===c) ? e.currentTarget.innerText : cc)) } })}>
+            {cell}
+          </td>)}</tr>)}
+      </tbody></table>
+      <div className="nv-table-actions">
+        <button onClick={() => onChange(block.id, { meta: { ...meta, rows: [...rows, rows[0].map(()=>'')] } })}>＋ row</button>
+        <button onClick={() => onChange(block.id, { meta: { ...meta, rows: rows.map(r => [...r, '']) } })}>＋ column</button>
+      </div>
+    </div>;
+  }
+  if (block.type === 'image') {
+    const url = block.text || '';
+    return <div className="nv-media">
+      {url ? <img src={url} alt={meta.alt || 'embedded image'} onError={e => { e.currentTarget.style.display='none'; }} /> : null}
+      <input className="nv-urlinput" placeholder="Paste image URL (https://…)"
+        value={url} onChange={e => onChange(block.id, { text: e.target.value })} />
+    </div>;
+  }
+  if (block.type === 'url') {
+    return <div className="nv-bookmark">
+      <div className="nv-bookmark-icon">🔗</div>
+      <div className="nv-bookmark-body">
+        <input placeholder="Title" value={meta.title || ''} onChange={e => onChange(block.id, { meta: { ...meta, title: e.target.value } })} />
+        <input placeholder="https://example.com" value={block.text || ''} onChange={e => onChange(block.id, { text: e.target.value })} />
+      </div>
+      {(meta.title || block.text) && <a href={block.text} target="_blank" rel="noopener noreferrer" className="nv-bookmark-open">↗</a>}
+    </div>;
+  }
+  if (block.type === 'link') {
+    return <div className="nv-inline-link">
+      <input placeholder="Link text" value={block.text || ''} onChange={e => onChange(block.id, { text: e.target.value })} />
+      <span>→</span>
+      <input placeholder="https://…" value={meta.url || ''} onChange={e => onChange(block.id, { meta: { ...meta, url: e.target.value } })} />
+      {(meta.url || block.text) && <a href={meta.url} target="_blank" rel="noopener noreferrer">↗ Open</a>}
+    </div>;
+  }
+  return null;
 }
 
 /* ---------- editor ---------- */
@@ -304,6 +362,31 @@ function QuickCaptureView({ onCapture, recent, onOpen }) {
   </div>;
 }
 
+function MarkdownGuideView({ onClose }) {
+  const rows = [
+    ['# Heading', 'Heading 1'], ['## Heading', 'Heading 2'], ['### Heading', 'Heading 3'],
+    ['- item', 'Bulleted list'], ['1. item', 'Numbered list'], ['[] task', 'To-do checkbox'],
+    ['[ ] task', 'To-do checkbox'], ['> quote', 'Block quote'], ['```', 'Code block'],
+    ['---', 'Divider'], ['/table', 'Editable table'], ['/image', 'Image by URL'],
+    ['/url', 'Web bookmark'], ['/link', 'Inline link'],
+    ['[text](url)', 'Markdown link (on import)'], ['![](url)', 'Markdown image (on import)']
+  ];
+  return <div className="nv-pagewrap"><Heading size="7" mb="1">Markdown guide</Heading>
+    <Text color="gray">Type these at the start of any text block and press space or just keep typing — Nova converts them instantly. Use <Kbd>/</Kbd> for the full block menu.</Text>
+    <Card variant="outline" mt="5" className="nv-guide-card">
+      <table className="nv-guide-table"><thead><tr><th>Type</th><th>Becomes</th></tr></thead><tbody>
+        {rows.map(r => <tr key={r[0]}><td><code>{r[0]}</code></td><td>{r[1]}</td></tr>)}
+      </tbody></table>
+    </Card>
+    <Callout.Root color="blue" mt="5"><Callout.Text>
+      <Strong>Tables</Strong> — add with <code>/table</code>, click any cell to edit, use <code>＋ row</code> / <code>＋ column</code> to grow it. Exports to standard Markdown table syntax.
+    </Callout.Text></Callout.Root>
+    <Callout.Root color="green" mt="3"><Callout.Text>
+      <Strong>Images & links</Strong> — <code>/image</code> embeds by URL; <code>/url</code> makes a clickable bookmark card; <code>/link</code> makes labelled link text. All round-trip through Markdown export/import.
+    </Callout.Text></Callout.Root>
+  </div>;
+}
+
 /* ---------- app ---------- */
 function App() {
   const [state,setState] = useState(load);
@@ -361,7 +444,13 @@ function App() {
     }
   },[slashPos,commit,changeBlock,focusBlock]);
   const onSlashPick = useCallback(type => {
-    if(type && slashRef.current){ changeBlock(slashRef.current,{type,text:''}); focusBlock(slashRef.current); }
+    if(type && slashRef.current){
+      if (type === 'table') changeBlock(slashRef.current, { type, text: '', meta: { rows: [['',''],['','']] } });
+      else if (type === 'url') changeBlock(slashRef.current, { type, text: '', meta: { title: '' } });
+      else if (type === 'link') changeBlock(slashRef.current, { type, text: '', meta: { url: '' } });
+      else changeBlock(slashRef.current, { type, text: '' });
+      focusBlock(slashRef.current);
+    }
     else if(slashRef.current){ changeBlock(slashRef.current,{text:''}); }
     setSlashPos(null); slashRef.current=null;
   },[changeBlock,focusBlock]);
@@ -408,7 +497,7 @@ function App() {
         onCollapse={()=>setCollapsed(c=>!c)} onNav={setNav} onCloseMobile={()=>setMobileOpen(false)} toast={toast}/>
       <div className="nv-main">
         <div className="nv-mobilebar"><IconButton variant="ghost" onClick={()=>setMobileOpen(true)}>{SVG.menu}</IconButton>
-          <Text weight="bold" size="2">{{editor:page?.title||'Nova',home:'Home',search:'Search',inbox:'Quick Capture',settings:'Settings'}[nav]||'Nova'}</Text>
+          <Text weight="bold" size="2">{{editor:page?.title||'Nova',home:'Home',search:'Search',inbox:'Quick Capture',settings:'Settings',guide:'Markdown guide'}[nav]||'Nova'}</Text>
           <IconButton variant="ghost" onClick={()=>newPage(null)}>{SVG.plus}</IconButton></div>
         <header className="nv-topbar">
           {collapsed && <Tooltip content="Expand sidebar"><IconButton variant="ghost" size="1" onClick={()=>setCollapsed(false)}>»</IconButton></Tooltip>}
@@ -432,7 +521,7 @@ function App() {
               </DropdownMenu.Root>
             </Flex>
           </> : <>
-            <Heading size="3" className="nv-viewtitle">{{home:'Home',search:'Search',inbox:'Quick Capture',settings:'Settings'}[nav]||'Nova'}</Heading>
+            <Heading size="3" className="nv-viewtitle">{{home:'Home',search:'Search',inbox:'Quick Capture',settings:'Settings',guide:'Markdown guide'}[nav]||'Nova'}</Heading>
           </>}
         </header>
         <ScrollArea className="nv-content">
@@ -442,6 +531,7 @@ function App() {
           {nav==='search' && <SearchView state={state} onOpen={openPage}/>}
           {nav==='inbox' && <QuickCaptureView onCapture={capture} recent={[...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5)} onOpen={openPage}/>}
           {nav==='settings' && <SettingsView state={state} onTheme={t=>{ commit(s=>{s.settings.theme=t;}); }} onImport={()=>fileRef.current?.click()} onExport={doExport} onReset={doReset}/>}
+          {nav==='guide' && <MarkdownGuideView/>}
         </ScrollArea>
       </div>
     </div>
