@@ -1,0 +1,5 @@
+Model asset: vosk-model-small-en-us-0.15
+Source: https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
+Vosk Android AAR: 0.3.47; JNA: 5.13.0
+US English model for mobile Vosk applications.
+Copyright 2020 Alpha Cephei Inc.
