@@ -144,6 +144,20 @@ html,body,#root { height:100%; margin:0; }
 .nv-overlay { position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40; }
 .nv-toast { position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:200;background:var(--gray-12);color:var(--gray-1);padding:10px 18px;border-radius:8px;font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.2); }
 
+/* ---------- AI Studio / local AI writing ---------- */
+.nv-aidialog { max-width:640px; }
+.nv-aiout { width:100%;min-height:180px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.6; }
+.nv-modelchip { border:1px solid var(--gray-a6);background:var(--color-surface);color:var(--gray-12);
+  border-radius:99px;padding:5px 12px;cursor:pointer;font:inherit;font-size:12px; }
+.nv-modelchip:hover { border-color:var(--accent-a7); }
+.nv-modelchip.active { background:var(--accent-9);border-color:var(--accent-9);color:white; }
+.nv-aibar { display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 18px; }
+.nv-aibar button { border:1px solid var(--gray-a6);background:var(--color-surface);color:var(--gray-12);
+  border-radius:7px;padding:6px 11px;cursor:pointer;font:inherit;font-size:12px; }
+.nv-aibar button:hover:not(:disabled) { background:var(--accent-a3);border-color:var(--accent-a6); }
+.nv-aibar button:disabled { opacity:.5;cursor:not-allowed; }
+.nv-aistatus { font-size:11px;color:var(--gray-9);margin-top:8px; }
+
 
 /* ---------- read mode: clean, book-like reading typography ---------- */
 .nv-modebtn { display:inline-flex;align-items:center;gap:5px;border:1px solid var(--gray-a6);border-radius:7px;

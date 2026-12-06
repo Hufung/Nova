@@ -29,5 +29,28 @@ const OUT = path.join(ROOT, 'web');
     fs.writeFileSync(path.join(OUT, 'radix-theme.css'), cssFile.contents);
     console.log('  radix-theme.css', (cssFile.contents.length/1024).toFixed(0) + ' KB');
   }
+  console.log('== PDF vendor bundle ==');
+  const pdf = await esbuild.build({
+    entryPoints: [path.join(SRC, 'pdf-entry.js')],
+    bundle: true, write: false, outdir: OUT, minify: true,
+    format: 'iife', platform: 'browser', target: ['chrome100','safari15','firefox100'],
+    absWorkingDir: SRC,
+  });
+  const pdfFile = pdf.outputFiles.find(f => f.path.endsWith('.js'));
+  fs.writeFileSync(path.join(OUT, 'pdf-vendor.js'), pdfFile.contents);
+  console.log('  pdf-vendor.js', (pdfFile.contents.length/1024).toFixed(0) + ' KB');
+
+  console.log('== AI worker bundle (WebLLM + Whisper) ==');
+  const ai = await esbuild.build({
+    entryPoints: [path.join(SRC, 'ai-worker-entry.js')],
+    bundle: true, write: false, outdir: OUT, minify: true,
+    format: 'iife', platform: 'browser', target: ['chrome100','safari15','firefox100'],
+    absWorkingDir: SRC, loader: { '.wasm': 'binary' },
+    define: { 'process.env.NODE_ENV': '"production"' },
+  });
+  const aiFile = ai.outputFiles.find(f => f.path.endsWith('.js'));
+  fs.writeFileSync(path.join(OUT, 'ai-worker.js'), aiFile.contents);
+  console.log('  ai-worker.js', (aiFile.contents.length/1024).toFixed(0) + ' KB');
+
   console.log('== bundle done ==');
 })().catch(e => { console.error(e); process.exit(1); });

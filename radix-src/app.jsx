@@ -8,6 +8,8 @@ import {
 import '@radix-ui/themes/styles.css';
 import './nova.css';
 import { Core } from './core-bridge';
+import { createAiAdapter } from './ai-bridge.js';
+import { AI } from './ai-core-bridge.js';
 
 /* ---------- helpers ---------- */
 const SLASH = [
@@ -111,7 +113,7 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf,
   const roots = state.pages.filter(p => !p.parentId);
   const favs = state.pages.filter(p => p.favorite);
   const navBtn = (key, label, icon, kbd) => (
-    <button key={key} className={`nv-navitem ${nav===key?'active':''}`} onClick={() => { onNav(key); onCloseMobile(); }}>
+    <button key={key} title={label} className={`nv-navitem ${nav===key?'active':''}`} onClick={() => { onNav(key); onCloseMobile(); }}>
       <span className="nv-navico">{icon}</span><span>{label}</span>{kbd && <Kbd size="1" className="nv-kbd">{kbd}</Kbd>}
     </button>
   );
@@ -141,6 +143,7 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf,
       </Flex>
       <nav className="nv-nav">
         {navBtn('search','Search',<Ico name="search"/>,'⌘K')}
+        {navBtn('ai','AI Studio',<Ico name="brain"/>)}
         {navBtn('home','Home',<Ico name="home"/>)}
         {navBtn('inbox','Quick Capture',<Ico name="inbox"/>)}
       </nav>
@@ -288,6 +291,9 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
           <DropdownMenu.Item onSelect={() => onAction('indent',block.id)}><Ico name="chevronDown" size={13}/> Indent</DropdownMenu.Item>
           <DropdownMenu.Item onSelect={() => onAction('outdent',block.id)}><Ico name="chevronUp" size={13}/> Outdent</DropdownMenu.Item>
           <DropdownMenu.Separator />
+          <DropdownMenu.Item onSelect={() => onAction('ai-continue',block.id)}><Ico name="sparkles" size={13}/> AI · Continue</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={() => onAction('ai-grammar',block.id)}><Ico name="sparkles" size={13}/> AI · Fix grammar</DropdownMenu.Item>
+          <DropdownMenu.Separator />
           <DropdownMenu.Item color="red" onSelect={() => onAction('delete',block.id)}>{<Ico name="trash"/>} Delete</DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Root>
@@ -297,6 +303,8 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
         <Tooltip content="Move down"><button onClick={() => onAction('drag',block.id)}>{<Ico name="drag"/>}</button></Tooltip>
         <Tooltip content="Indent (Tab)"><button onClick={() => onAction('indent',block.id)}>⌄</button></Tooltip>
         <Tooltip content="Outdent (Shift+Tab)"><button onClick={() => onAction('outdent',block.id)}>⌃</button></Tooltip>
+        <Tooltip content="AI · Continue"><button onClick={() => onAction('ai-continue',block.id)}><Ico name="sparkles" size={14}/></button></Tooltip>
+        <Tooltip content="AI · Fix grammar"><button onClick={() => onAction('ai-grammar',block.id)}><Ico name="sparkles" size={14}/></button></Tooltip>
         <Tooltip content="Delete"><button onClick={() => onAction('delete',block.id)}>{<Ico name="trash"/>}</button></Tooltip>
       </div>
     </div>
@@ -570,6 +578,54 @@ function QuickCaptureView({ onCapture, recent, onOpen }) {
   </div>;
 }
 
+/* ---------- AI Studio ---------- */
+function AiStudioView({ adapter, onRun, onDictate, busy, capabilities }) {
+  const [text, setText] = useState('');
+  const [model, setModel] = useState(adapter.model);
+  const taskBtn = (task, label, ico) => (
+    <button className="nv-aibar-btn" disabled={busy || !text.trim()} onClick={() => onRun(task, null, text)}>
+      <Ico name={ico} size={14}/> {label}
+    </button>
+  );
+  return <div className="nv-pagewrap">
+    <Heading size="7" mb="1">AI Studio</Heading>
+    <Text color="gray">Local on-device writing help. Qwen runs on your GPU through WebLLM; Whisper handles dictation. Nothing is sent to a server — model weights download once, then run locally.</Text>
+    <Flex align="center" gap="2" mb="3" wrap="wrap" mt="5">
+      <Text size="1" color="gray" weight="bold">Model</Text>
+      {adapter.models.map(m => <button key={m.id}
+        className={'nv-modelchip' + (model === m.id ? ' active' : '')}
+        title={m.id + ' · ~' + m.vram + ' MB VRAM'}
+        onClick={() => { adapter.setModel(m.id).then(() => setModel(adapter.model)); }} >
+        {m.label}
+      </button>)}
+    </Flex>
+    <Callout.Root color={capabilities.hasWebGPU ? 'green' : 'amber'} mb="4">
+      <Callout.Icon><Ico name="brain" size={16}/></Callout.Icon>
+      <Callout.Text>
+        <Strong>{capabilities.hasWebGPU ? 'GPU ready' : 'Offline mode'}</Strong> — {
+          capabilities.hasWebGPU
+            ? 'WebGPU detected. The selected Qwen model loads on your first AI action.'
+            : 'WebGPU is unavailable here; AI actions use instant local rules (grammar, summary, continue).'
+        } {capabilities.hasAudio ? 'Microphone detected — dictation is available.' : 'No microphone detected — dictation is unavailable.'}
+      </Callout.Text>
+    </Callout.Root>
+    <Text size="2" weight="bold" mb="2" as="p">Text to work with</Text>
+    <TextArea value={text} onChange={e => setText(e.target.value)} rows={7} placeholder="Paste or type text, then choose an action…" />
+    <div className="nv-aibar">
+      {taskBtn('continue', 'Continue', 'arrowRight')}
+      {taskBtn('summarise', 'Summarise', 'doc')}
+      {taskBtn('rewrite', 'Rewrite', 'palette')}
+      {taskBtn('grammar', 'Fix grammar', 'checkbox')}
+      <button className="nv-aibar-btn" disabled={busy || !capabilities.hasAudio} onClick={() => onDictate(setText)} title="Dictate with Whisper">
+        <Ico name="music" size={14}/> {busy ? 'Working…' : 'Dictate'}
+      </button>
+    </div>
+    <Text size="1" color="gray" className="nv-aistatus">
+      {adapter.model} · {capabilities.hasWebGPU ? 'WebLLM + Whisper-tiny' : 'rule-based offline fallback'}
+    </Text>
+  </div>;
+}
+
 function MarkdownGuideView({ onClose }) {
   const rows = [
     ['# Heading', 'Heading 1'], ['## Heading', 'Heading 2'], ['### Heading', 'Heading 3'],
@@ -605,6 +661,10 @@ function App() {
   const [mobileOpen,setMobileOpen] = useState(false);
   const [slashPos,setSlashPos] = useState(null);
   const [toastMsg,setToastMsg] = useState('');
+  const aiRef = useRef(null);
+  if (!aiRef.current) aiRef.current = createAiAdapter({ onProgress: t => toast('AI: ' + t) });
+  const [aiBusy,setAiBusy] = useState(false);
+  const [aiPreview,setAiPreview] = useState(null); // { task, blockId, text, original, engine }
   const saveTimer = useRef(null), slashRef = useRef(null), fileRef = useRef(null);
   const page = state.pages.find(p=>p.id===state.activeId) || state.pages[0];
 
@@ -644,14 +704,38 @@ function App() {
     if (type !== 'divider') focusBlock(b.id);
     toast('Inserted ' + type);
   }, [editActive, focusBlock, toast]);
+  const runAi = useCallback(async (task, blockId, selection) => {
+    if (aiBusy) return;
+    const pg = Core.activePage(state);
+    const found = blockId && pg ? Core.findBlock(pg, blockId) : null;
+    const block = found ? found.block : null;
+    const source = selection || (block ? (block.meta && block.meta.inline ? Core.plainText(block.meta.inline) : Core.plainText(block.text)) : '');
+    if (!source.trim()) { toast('Select some text first'); return; }
+    setAiBusy(true); setAiPreview({ task, blockId, text: 'Generating…', original: source });
+    try {
+      const ctx = pg ? AI.extractContext(pg, blockId, 1200) : '';
+      const r = await aiRef.current.run(task, source, ctx);
+      setAiPreview({ task, blockId, text: r.text, original: source, engine: r.engine });
+    } catch (e) { toast('AI failed: ' + e.message); setAiPreview(null); }
+    finally { setAiBusy(false); }
+  }, [state, aiBusy, toast]);
+  const dictateAi = useCallback(async (setTarget) => {
+    try {
+      toast('Listening… tap the mic again to stop');
+      const text = await aiRef.current.dictate();
+      if (text) setTarget(t => t ? t + ' ' + text : text);
+      toast('Dictation added');
+    } catch (e) { toast('Dictation failed: ' + e.message); }
+  }, [toast]);
   const blockAction = useCallback((action,id) => {
     if(!page)return;
+    if(action.indexOf('ai-')===0){ runAi(action.slice(3), id); return; }
     if(action==='addEnd'){ const b=Core.newBlock('text',''); editActive(p=>{ p.blocks.push(b); }); focusBlock(b.id); }
     else if(action==='add'){ const b=Core.newBlock('text',''); editActive(p=>{ const f=Core.findBlock(p,id); if(f)f.siblings.splice(f.index+1,0,b); else p.blocks.push(b); }); focusBlock(b.id); }
     else if(action==='delete'){ editActive(p=>{Core.removeBlock({pages:[p]},p.id,id);}); }
     else if(action==='indent'||action==='outdent'){ editActive(p=>{Core.indentBlock({pages:[p]},p.id,id,action==='indent'?1:-1);}); focusBlock(id); }
     else if(action==='drag'){ editActive(p=>{Core.moveBlock({pages:[p]},p.id,id,1);}); focusBlock(id); }
-  },[page,editActive,focusBlock]);
+  },[page,editActive,focusBlock,runAi]);
   const onBlockKey = useCallback((e,id,el) => {
     if(slashPos && ['ArrowDown','ArrowUp','Enter','Escape'].includes(e.key)) return; // slash handles
     if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); const b=Core.newBlock('text',''); editActive(p=>{ const f=Core.findBlock(p,id); if(f)f.siblings.splice(f.index+1,0,b); else p.blocks.push(b); }); focusBlock(b.id); }
@@ -745,10 +829,11 @@ function App() {
     window.__nova = {
       get state(){ return state; }, core: Core, openPage, newPage, delPage,
       showView: setNav, get nav(){ return nav; }, get viewMode(){ return viewMode; }, setViewMode,
-      toast, reset: doReset, export: doExport, exportPdf: doExportPdf
+      toast, reset: doReset, export: doExport, exportPdf: doExportPdf,
+      runAi, get aiPreview(){ return aiPreview; }, get aiBusy(){ return aiBusy; }, aiAdapter: aiRef.current
     };
     return () => { delete window.__nova; };
-  }, [state, nav, openPage, newPage, delPage, toast, doReset, doExport]);
+  }, [state, nav, openPage, newPage, delPage, toast, doReset, doExport, runAi, aiPreview, aiBusy]);
 
   return <Theme appearance={theme} accentColor="blue" grayColor="slate" radius="medium" scaling="100%" className="nv-root">
     <div className="nv-shell">
@@ -758,7 +843,7 @@ function App() {
         onCollapse={()=>setCollapsed(c=>!c)} onNav={setNav} onCloseMobile={()=>setMobileOpen(false)} toast={toast}/>
       <div className="nv-main">
         <div className="nv-mobilebar"><IconButton variant="ghost" onClick={()=>setMobileOpen(true)}>{<Ico name="menu"/>}</IconButton>
-          <Text weight="bold" size="2">{{editor:page?.title||'Nova',home:'Home',search:'Search',inbox:'Quick Capture',settings:'Settings',guide:'Markdown guide'}[nav]||'Nova'}</Text>
+          <Text weight="bold" size="2">{{editor:page?.title||'Nova',home:'Home',search:'Search',ai:'AI Studio',inbox:'Quick Capture',settings:'Settings',guide:'Markdown guide'}[nav]||'Nova'}</Text>
           <IconButton variant="ghost" onClick={()=>newPage(null)}>{<Ico name="plus"/>}</IconButton></div>
         <header className="nv-topbar">
           {collapsed && <Tooltip content="Expand sidebar"><IconButton variant="ghost" size="1" onClick={()=>setCollapsed(false)}>»</IconButton></Tooltip>}
@@ -789,7 +874,7 @@ function App() {
               </DropdownMenu.Root>
             </Flex>
           </> : <>
-            <Heading size="3" className="nv-viewtitle">{{home:'Home',search:'Search',inbox:'Quick Capture',settings:'Settings',guide:'Markdown guide'}[nav]||'Nova'}</Heading>
+            <Heading size="3" className="nv-viewtitle">{{home:'Home',search:'Search',ai:'AI Studio',inbox:'Quick Capture',settings:'Settings',guide:'Markdown guide'}[nav]||'Nova'}</Heading>
           </>}
         </header>
         <ScrollArea className="nv-content">
@@ -799,6 +884,7 @@ function App() {
                 onBlockKey={onBlockKey} onBlockAction={blockAction} onInsertBlock={insertBlock} slashPos={slashPos} onSlashPick={onSlashPick} toast={toast}/>)}
           {nav==='home' && <HomeView state={state} onOpen={openPage}/>}
           {nav==='search' && <SearchView state={state} onOpen={openPage}/>}
+          {nav==='ai' && <AiStudioView adapter={aiRef.current} onRun={runAi} onDictate={dictateAi} busy={aiBusy} capabilities={aiRef.current.capabilities}/>}
           {nav==='inbox' && <QuickCaptureView onCapture={capture} recent={[...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5)} onOpen={openPage}/>}
           {nav==='settings' && <SettingsView state={state} onTheme={t=>{ commit(s=>{s.settings.theme=t;}); }} onImport={()=>fileRef.current?.click()} onExport={doExport} onReset={doReset}/>}
           {nav==='guide' && <MarkdownGuideView/>}
@@ -806,6 +892,25 @@ function App() {
       </div>
     </div>
     <input ref={fileRef} type="file" accept=".md,.txt" hidden onChange={onImport}/>
+    {aiPreview && <Dialog.Root open onOpenChange={o => { if (!o) setAiPreview(null); }}>
+      <Dialog.Content className="nv-dialog nv-aidialog">
+        <Dialog.Title>{({continue:'Continue writing',summarise:'Summarise',rewrite:'Rewrite',grammar:'Fix grammar'})[aiPreview.task] || 'AI assist'} · {aiPreview.engine || 'working'}</Dialog.Title>
+        <Text size="1" color="gray" mb="2" as="p">{aiBusy ? 'Generating locally…' : 'Review the result before applying it to your page.'}</Text>
+        <TextArea className="nv-aiout" value={aiPreview.text} readOnly rows={8}/>
+        <Flex gap="2" mt="3" wrap="wrap">
+          <Button disabled={aiBusy} onClick={() => {
+            if (aiPreview.blockId) { changeBlock(aiPreview.blockId, {
+              text: aiPreview.task === 'continue' ? aiPreview.original + ' ' + aiPreview.text : aiPreview.text,
+              meta: { inline: null } }); toast('Applied to block'); }
+            else { navigator.clipboard && navigator.clipboard.writeText(aiPreview.text); toast('Copied to clipboard'); }
+            setAiPreview(null);
+          }}>{aiPreview.blockId ? (aiPreview.task === 'continue' ? 'Insert into block' : 'Replace block') : 'Copy to clipboard'}</Button>
+          <Button variant="soft" disabled={aiBusy} onClick={() => { navigator.clipboard && navigator.clipboard.writeText(aiPreview.text); toast('Copied'); }}>Copy</Button>
+          <Button variant="soft" disabled={aiBusy} onClick={() => runAi(aiPreview.task, aiPreview.blockId, aiPreview.original)}>Retry</Button>
+          <Button variant="soft" color="gray" onClick={() => setAiPreview(null)}>Close</Button>
+        </Flex>
+      </Dialog.Content>
+    </Dialog.Root>}
     {toastMsg && <div className="nv-toast">{toastMsg}</div>}
   </Theme>;
 }
