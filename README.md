@@ -13,8 +13,17 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v1.4.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v1.4.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v1.5.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v1.5.0.apk` (release asset) | Signed, minSdk 24. Sideload with `pm install`. |
+
+## v1.5 — mobile text-overlap fix (Brave screenshot)
+
+Root causes and fixes:
+- **contentEditable children rewritten by React on every keystroke** reset the caret and duplicated lines on mobile browsers. Blocks are now uncontrolled: text is written via a ref effect only while the element is unfocused, and `onInput` guards against echo writes. Verified in-browser: after two edits + reload, `"edited twice"` appears exactly once and the four blocks keep their sequential order.
+- **Mobile block handle was `position:absolute; left:0`** over the text. On touch it is now a real flex column (`position:static`, fixed 30px width) so content flows beside it; desktop keeps the hover/focus gutter.
+- **`100vh` with mobile browser chrome** → `100dvh` with a `100vh` fallback; added `min-height:0` on the scroll container and `gap` on the block list to prevent flex collapse/reflow glitches.
+- Viewport meta (`width=device-width, initial-scale=1`) was already present; retained.
+- Pressure suite added (`tests/pressure.test.js`): 50,407 blocks / 500 pages — 10/10 pass; 100k uids, 50k-block search/export/import all far under limits.
 
 ## v1.4 — mobile layout & UX fixes
 

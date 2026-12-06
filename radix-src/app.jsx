@@ -121,6 +121,14 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
   const ref = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => { if (block._focus && ref.current) { ref.current.focus(); onChange(block.id,{_focus:false},true); } }, [block._focus]);
+  // Uncontrolled contentEditable: write textContent ONLY when the element is not focused.
+  // Writing React children on every keystroke resets the caret and duplicates lines in mobile browsers.
+  useEffect(() => {
+    const el = ref.current;
+    if (el && document.activeElement !== el && el.textContent !== (block.text || '')) {
+      el.textContent = block.text || '';
+    }
+  }, [block.text, block.id]);
   const type = block.type;
   const handleStyle = {
     text:{minHeight:'1.5em'}, heading1:{fontSize:30,fontWeight:700,lineHeight:1.25,marginTop:16},
@@ -161,8 +169,8 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
     <div ref={ref} contentEditable suppressContentEditableWarning spellCheck={false}
       className="nv-blockcontent" style={handleStyle}
       data-placeholder={type==='text'?"Type '/' for commands":''}
-      onInput={e => onChange(block.id,{text:e.currentTarget.innerText.replace(/\n$/,'')})}
-      onKeyDown={e => onKey(e,block.id,ref.current)}>{block.text}</div>
+      onInput={e => { const v = e.currentTarget.innerText.replace(/\n$/, ''); if (v !== block.text) onChange(block.id,{text:v}); }}
+      onKeyDown={e => onKey(e,block.id,ref.current)} />
     {children}
   </div>;
 }

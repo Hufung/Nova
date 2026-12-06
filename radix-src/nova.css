@@ -1,8 +1,10 @@
 /* Nova layout on top of Radix Themes */
 :root { --nv-side: 244px; }
 html,body,#root { height:100%; margin:0; }
-.nv-root { height:100vh; display:block; }
+.nv-root { height:100vh; height:100dvh; display:block; }
 .nv-shell { display:flex; height:100%; overflow:hidden; background:var(--color-background); }
+.nv-content, .nv-content > div { min-height:0; }
+.nv-blocks { display:flex;flex-direction:column;gap:2px; }
 
 /* sidebar */
 .nv-sidebar { width:var(--nv-side); flex:0 0 var(--nv-side); display:flex; flex-direction:column;
@@ -46,8 +48,7 @@ html,body,#root { height:100%; margin:0; }
 .nv-pageicon:hover { background:var(--gray-a3); }
 .nv-title { font-size:42px;font-weight:800;line-height:1.18;letter-spacing:-.025em;margin:6px 0 20px;outline:none;color:var(--gray-12); }
 .nv-title:empty:before,.nv-blockcontent:empty:before { content:attr(data-placeholder);color:var(--gray-8);pointer-events:none; }
-.nv-blocks { display:flex;flex-direction:column; }
-.nv-block { position:relative;display:flex;align-items:flex-start;gap:6px;padding:3px 0;min-height:30px; }
+.nv-block { position:relative;display:flex;flex-direction:row;align-items:flex-start;gap:6px;padding:3px 0;min-height:30px; }
 .nv-block input[type=checkbox] { margin-top:7px;width:17px;height:17px;accent-color:var(--accent-9);flex:0 0 auto; }
 .nv-block.checked .nv-blockcontent { text-decoration:line-through;color:var(--gray-9); }
 .nv-bullet { flex:0 0 20px;text-align:center;color:var(--gray-11);padding-top:3px; }
@@ -58,11 +59,14 @@ html,body,#root { height:100%; margin:0; }
 .nv-handle button { border:0;background:none;color:var(--gray-9);cursor:pointer;padding:3px 4px;border-radius:4px;font-size:13px;display:grid;place-items:center;min-width:26px;min-height:26px; }
 .nv-handle button:hover { background:var(--gray-a4);color:var(--gray-12); }
 .nv-handle-mobile { display:none; }
+/* mobile: the handle is a real flex column, NOT absolutely positioned over text */
 @media (max-width:760px){
-  .nv-handle { left:0;top:2px;opacity:1; }
+  .nv-block { align-items:flex-start;gap:8px;min-height:40px;padding:5px 0; }
+  .nv-handle { position:static;left:auto;top:auto;opacity:1;flex:0 0 30px;display:block;z-index:auto; }
   .nv-handle-desktop { display:none; }
-  .nv-handle-mobile { display:grid!important; }
-  .nv-pagewrap { padding-left:44px; }
+  .nv-handle-mobile { display:grid!important;width:30px;height:30px;padding:4px; }
+  .nv-blockcontent { flex:1 1 auto;min-width:0; }
+  .nv-pagewrap { padding:28px 16px 110px 16px; }
 }
 .nv-kbd { display:none; }
 @media (min-width:768px) and (pointer:fine){ .nv-kbd { display:inline-flex;margin-left:auto; } }
@@ -103,7 +107,7 @@ html,body,#root { height:100%; margin:0; }
   .nv-mobilebar { display:flex; }
   .nv-crumbs { display:none; }
   .nv-topbar { height:40px;flex-basis:40px;padding:0 12px; }
-  .nv-pagewrap { padding:28px 44px 100px 44px; }
+  .nv-pagewrap { padding:28px 16px 110px 16px; }
   .nv-title { font-size:32px; }
-  .nv-children { margin-left:14px; }
+  .nv-children { margin-left:12px;padding-left:6px; }
 }
