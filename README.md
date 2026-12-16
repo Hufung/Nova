@@ -13,8 +13,31 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Platform | Artifact | Notes |
 |---|---|---|
 | Web | live URL above | Installable PWA (offline via service worker) |
-| Windows x64 | `Nova-Windows-v2.0.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
-| Android | `Nova-v2.0.0.apk` (release asset) | Signed, minSdk 24, 74 MB (bundles Vosk model). Sideload with `pm install`. |
+| Windows x64 | `Nova-Windows-v3.0.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
+| Android | `Nova-v3.0.0.apk` (release asset) | Signed, minSdk 24, 77 MB (bundles Vosk model). Sideload with `pm install`. |
+
+## v3.0 — Rust/WASM core + Qwen3-4B
+
+- **The model core is now Rust** (`rust-core/`, ~1,400 lines) compiled to `wasm32-unknown-unknown`
+  and shipped as `nova_core.wasm` (199 KB, embedded as base64 in `core-wasm.js` so it loads
+  over `file://` in Electron and Android WebView).
+- **What lives in Rust**: pages, nested blocks (add/update/remove/move/indent), Markdown
+  encode + decode, rich-text runs (`plainText`, `runFromBlock`, `setRunFormat`, `mergeRuns`),
+  search, breadcrumbs, page cascade delete, storage sanitising, tables, and the markdown
+  shortcuts. ABI: `nova_call(ptr, len)` with a JSON envelope `{m, a}` → `{ok, v}`.
+- **What stays in JS** (`web/core.js`, ~250 lines): JSON marshal across the wasm boundary,
+  object-identity reconciliation so React keeps references, and the per-keystroke page clone
+  (`editPage`) — a wasm round-trip costs ~0.4 ms per edit through serde whereas the JS deep
+  copy is ~0.014 ms.
+- **Build**: `web/build-wasm.sh` (cargo + base64 embed). Requires `rustup target add
+  wasm32-unknown-unknown`.
+- **AI model is now Qwen3-4B** (`Qwen3-4B-q4f16_1-MLC`, ~3.4 GB VRAM, WebGPU): the previous
+  three Qwen2.5 tiers (0.5B/1.5B/3B) are replaced by a single Qwen3 4B tier in `ai-engine.js`,
+  `ai-worker-entry.js` and the AI Studio copy.
+- Tests: core 6, stability 9, perf (15×), pressure 10, markdown 5, richtext 6, ai-core 9 — all
+  pass against the Rust core. Browser-verified: the app boots, `NovaCore.createInitial()`
+  returns the seed page over the wasm boundary.
+
 
 ## v2.0 — local AI writing (no server, no API key)
 

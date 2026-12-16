@@ -16,7 +16,7 @@ self.onmessage = async e => {
     } else if (m.type === 'init') {
       var id = m.model;
       if (!prebuiltAppConfig.model_list.some(function (x) { return x.model_id === id; })) {
-        id = 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC'; // safe fallback
+        id = 'Qwen3-4B-q4f16_1-MLC'; // safe fallback
       }
       engineKey = m.model;
       enginePromise = enginePromise || CreateMLCEngine(id, {

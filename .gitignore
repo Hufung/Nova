@@ -1,0 +1,8 @@
+node_modules/
+rust-core/target/
+android/apk/build/
+android/apk/out/
+android/apk/gen/
+android/apk/assets/www/
+win/portable/
+*.log

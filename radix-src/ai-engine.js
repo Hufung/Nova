@@ -7,11 +7,12 @@ const AI = require('../web/ai-core.js');
 // main app bundle, inflating radix-app.js from ~440 KB to ~6.4 MB. The worker
 // validates the model id against prebuiltAppConfig when it initialises.
 
+// Qwen3-4B (https://huggingface.co/Qwen/Qwen3-4B), q4f16 MLC weights from the
+// WebLLM prebuilt catalog. ~3.4 GB VRAM, needs a WebGPU adapter.
 const MODELS = [
-  { id: 'Qwen2.5-0.5B-Instruct-q4f16_1-MLC', label: 'Fast · Qwen2.5 0.5B', vram: 945 },
-  { id: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', label: 'Balanced · Qwen2.5 1.5B', vram: 1630 },
-  { id: 'Qwen2.5-3B-Instruct-q4f16_1-MLC', label: 'Power · Qwen2.5 3B', vram: 2505 }
+  { id: 'Qwen3-4B-q4f16_1-MLC', label: 'Qwen3 4B · q4f16', vram: 3432 }
 ];
+const DEFAULT_MODEL = MODELS[0].id;
 
 function createAiAdapter(caps = {}) {
   const hasWebGPU = caps.hasWebGPU !== undefined ? caps.hasWebGPU :
@@ -36,7 +37,7 @@ function createAiAdapter(caps = {}) {
       if (m.type === 'progress' && caps.onProgress) caps.onProgress(m.text);
     };
     // Send the chosen id to the worker; it validates against prebuiltAppConfig there.
-    var wanted = caps.model || storageGet('nova-ai-model') || MODELS[1].id;
+    var wanted = caps.model || storageGet('nova-ai-model') || DEFAULT_MODEL;
     worker.postMessage({ type: 'init', model: wanted });
     return worker;
   }
@@ -49,12 +50,12 @@ function createAiAdapter(caps = {}) {
       android: typeof window !== 'undefined' && !!(window.NovaAndroid && window.NovaAndroid.platform)
     },
     async setModel(id) {
-      const chosen = MODELS.find(m => m.id === id) || MODELS[1];
+      const chosen = MODELS.find(m => m.id === id) || MODELS[0];
       storageSet('nova-ai-model', chosen.id);
       if (worker) { worker.postMessage({ type: 'reset' }); worker.terminate(); worker = null; engineKey = null; }
       return chosen;
     },
-    get model() { return storageGet('nova-ai-model') || MODELS[1].id; },
+    get model() { return storageGet('nova-ai-model') || DEFAULT_MODEL; },
     async run(task, text, context) {
       try {
         const w = ensureWorker();

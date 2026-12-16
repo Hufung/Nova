@@ -589,7 +589,7 @@ function AiStudioView({ adapter, onRun, onDictate, busy, capabilities }) {
   );
   return <div className="nv-pagewrap">
     <Heading size="7" mb="1">AI Studio</Heading>
-    <Text color="gray">Local on-device writing help. Qwen runs on your GPU through WebLLM; Whisper handles dictation. Nothing is sent to a server — model weights download once, then run locally.</Text>
+    <Text color="gray">Local on-device writing help. Qwen3-4B runs on your GPU through WebLLM; Whisper handles dictation. Nothing is sent to a server — model weights download once, then run locally.</Text>
     <Flex align="center" gap="2" mb="3" wrap="wrap" mt="5">
       <Text size="1" color="gray" weight="bold">Model</Text>
       {adapter.models.map(m => <button key={m.id}
@@ -604,7 +604,7 @@ function AiStudioView({ adapter, onRun, onDictate, busy, capabilities }) {
       <Callout.Text>
         <Strong>{capabilities.hasWebGPU ? 'GPU ready' : 'Offline mode'}</Strong> — {
           capabilities.hasWebGPU
-            ? 'WebGPU detected. The selected Qwen model loads on your first AI action.'
+            ? 'WebGPU detected. Qwen3-4B (q4f16) loads on your first AI action.'
             : 'WebGPU is unavailable here; AI actions use instant local rules (grammar, summary, continue).'
         } {capabilities.hasAudio ? 'Microphone detected — dictation is available.' : 'No microphone detected — dictation is unavailable.'}
       </Callout.Text>
@@ -922,7 +922,18 @@ function AppWithTheme() {
   return <OrigApp/>;
 }
 
-createRoot(document.getElementById('root')).render(<App/>);
+/* The model core is Rust compiled to WebAssembly (rust-core/src/lib.rs →
+   nova_core.wasm, embedded as base64 in core-wasm.js). Browsers compile wasm
+   modules above 4 KB asynchronously, so wait for NovaCoreReady before the
+   first render. In Node tests the core loads synchronously and there is no
+   NovaCoreReady promise. */
+const coreReady = (typeof globalThis !== 'undefined' && globalThis.NovaCoreReady) || Promise.resolve();
+coreReady.then(() => {
+  createRoot(document.getElementById('root')).render(<App/>);
+}).catch(err => {
+  const el = document.getElementById('root');
+  if (el) el.textContent = 'Nova could not load its Rust/WASM core: ' + ((err && err.message) || err);
+});
 
 // Offline PWA: register from /app so the service-worker scope stays inside the app.
 if ('serviceWorker' in navigator) {

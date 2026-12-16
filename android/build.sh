@@ -9,7 +9,7 @@ J11=/usr/lib/jvm/java-11-openjdk-arm64/bin
 KS=/root/drinkmap/drinkmap.keystore
 PASS=drinkmap123
 ALIAS=drink
-OUT=/root/nova/deliver/Nova-v2.0.0.apk
+OUT=/root/nova/deliver/Nova-v3.0.0.apk
 cd "$ROOT/apk"
 rm -rf build out gen assets/www && mkdir -p build/classes out/dex gen assets/www
 # the app lives under web/app/ (root is a static SEO landing page); package ONLY the app
