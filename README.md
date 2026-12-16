@@ -16,6 +16,26 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Windows x64 | `Nova-Windows-v3.0.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
 | Android | `Nova-v3.0.0.apk` (release asset) | Signed, minSdk 24, 77 MB (bundles Vosk model). Sideload with `pm install`. |
 
+## v3.2 — UI/UX polish
+
+- **Undo for deletions**: deleting a page or a block raises a toast with an Undo button (6 s window),
+  restoring the previous workspace snapshot; toasts are `role="status" aria-live="polite"` and longer
+  lived when they carry an action.
+- **Search rebuilt**: result rows now show the page icon (previously the raw icon key, e.g. "sparkles",
+  leaked into the heading), query matching is highlighted with `<mark>`, the input autofocuses, ↑/↓
+  move the selection, Enter opens it, and opening a block result jumps to the block, scrolls it into
+  view and flashes it. Result count shown.
+- **Keyboard shortcuts dialog**: `?` opens it (also in the page ⋯ menu) — Ctrl/⌘K, Ctrl+Shift+R,
+  Enter, Tab, Shift+Tab, /, ? and Esc.
+- **Accessibility**: every icon button now has an accessible name (0 unnamed buttons in a full DOM
+  audit), `aria-current` on active nav/tree items, `aria-pressed` on toggle buttons, `<main>` landmark
+  on the content column, keyboard-reachable sidebar tree rows, and `:focus-visible` rings.
+- **Save state**: the topbar shows Saving… → Saved (or Not saved when storage fails) instead of a
+  static label; document title follows the open page (`<page> — Nova`).
+- **Home & sidebar**: page count + New page button in Home, keyboard-operable cards, clearer sidebar
+  section copy (FAVORITES / PAGES) with a helpful empty state.
+- Skip-link styling so "Skip to workspace" is hidden until focused.
+
 ## v3.1 — model UX
 
 - **Qwen3 model ladder** instead of one tier: **Lite 0.6B** (1.4 GB VRAM), **Fast 1.7B** (2.0 GB),

@@ -113,7 +113,7 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf,
   const roots = state.pages.filter(p => !p.parentId);
   const favs = state.pages.filter(p => p.favorite);
   const navBtn = (key, label, icon, kbd) => (
-    <button key={key} title={label} className={`nv-navitem ${nav===key?'active':''}`} onClick={() => { onNav(key); onCloseMobile(); }}>
+    <button key={key} title={label} aria-current={nav===key?'page':undefined} className={`nv-navitem ${nav===key?'active':''}`} onClick={() => { onNav(key); onCloseMobile(); }}>
       <span className="nv-navico">{icon}</span><span>{label}</span>{kbd && <Kbd size="1" className="nv-kbd">{kbd}</Kbd>}
     </button>
   );
@@ -122,13 +122,16 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf,
     const open = expanded[p.id] !== false;
     return <React.Fragment key={p.id}>
       <div className={`nv-treeitem ${activeId===p.id?'active':''}`} style={{paddingLeft: 10 + depth*14}}
+           role="button" tabIndex={0} aria-current={activeId===p.id?'page':undefined}
            onClick={() => { onOpen(p.id); onCloseMobile(); }}
+           onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen(p.id); onCloseMobile(); } }}
            onContextMenu={e => { e.preventDefault(); if (confirm(`Delete "${p.title||'Untitled'}" and sub-pages?`)) onDelete(p.id); }}>
-        <button className="nv-twist" onClick={e => { e.stopPropagation(); setExpanded(x => ({...x,[p.id]:!open})); }}>{kids.length ? <Ico name={open?'chevronDown':'chevronRight'} size={12}/> : null}</button>
+        <button className="nv-twist" aria-label={kids.length ? (open ? 'Collapse sub-pages' : 'Expand sub-pages') : 'No sub-pages'} aria-expanded={kids.length ? open : undefined}
+          onClick={e => { e.stopPropagation(); setExpanded(x => ({...x,[p.id]:!open})); }}>{kids.length ? <Ico name={open?'chevronDown':'chevronRight'} size={12}/> : null}</button>
         <span className="nv-emoji"><Ico name={p.icon||'doc'} size={18}/></span>
         <span className="nv-tlabel">{p.title||'Untitled'}</span>
-        <Tooltip content="Add sub-page"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onNew(p.id); }}><Ico name="plus" size={14}/></button></Tooltip>
-        <Tooltip content="Favorite"><button className="nv-tiny" onClick={e => { e.stopPropagation(); onFav(p.id); }}><Ico name="star" size={14} style={{fill:p.favorite?'currentColor':'none'}}/></button></Tooltip>
+        <Tooltip content="Add sub-page"><button className="nv-tiny" aria-label={'Add sub-page to ' + (p.title||'Untitled')} onClick={e => { e.stopPropagation(); onNew(p.id); }}><Ico name="plus" size={14}/></button></Tooltip>
+        <Tooltip content="Favorite"><button className="nv-tiny" aria-label={(p.favorite?'Unfavorite ':'Favorite ') + (p.title||'Untitled')} aria-pressed={!!p.favorite} onClick={e => { e.stopPropagation(); onFav(p.id); }}><Ico name="star" size={14} style={{fill:p.favorite?'currentColor':'none'}}/></button></Tooltip>
       </div>
       {kids.length > 0 && open && kids.map(c => row(c, depth+1))}
     </React.Fragment>;
@@ -137,11 +140,11 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf,
     {(mobileOpen) && <div className="nv-overlay" onClick={onCloseMobile}/>}
     <aside className={`nv-sidebar ${collapsed?'collapsed':''} ${mobileOpen?'mobile-open':''}`}>
       <Flex align="center" gap="2" className="nv-sidehead">
-        <div className="nv-wsavatar">N</div>
+        <div className="nv-wsavatar" aria-hidden="true">N</div>
         <Box flex="1"><Text weight="bold" size="2">Nova Workspace</Text><Text size="1" color="gray" as="p" style={{margin:0}}>local-first</Text></Box>
-        <Tooltip content="Collapse sidebar"><IconButton variant="ghost" size="1" onClick={onCollapse}>«</IconButton></Tooltip>
+        <Tooltip content="Collapse sidebar"><IconButton variant="ghost" size="1" aria-label="Collapse sidebar" onClick={onCollapse}>«</IconButton></Tooltip>
       </Flex>
-      <nav className="nv-nav">
+      <nav className="nv-nav" aria-label="Workspace">
         {navBtn('search','Search',<Ico name="search"/>,'⌘K')}
         {navBtn('ai','AI Studio',<Ico name="brain"/>)}
         {navBtn('home','Home',<Ico name="home"/>)}
@@ -149,10 +152,10 @@ function Sidebar({ state, activeId, onOpen, onNew, onDelete, onFav, onExportPdf,
       </nav>
       <ScrollArea className="nv-sidelists">
         <div className="nv-seclabel">FAVORITES</div>
-        {favs.length ? favs.map(p => row(p,0)) : <Text size="1" color="gray" className="nv-empty">none yet</Text>}
+        {favs.length ? favs.map(p => row(p,0)) : <Text size="1" color="gray" className="nv-empty">Star a page to pin it here</Text>}
         <Separator size="4" my="3"/>
-        <Flex align="center" justify="between"><div className="nv-seclabel">PRIVATE</div>
-          <Tooltip content="New page"><IconButton size="1" variant="ghost" onClick={() => onNew(null)}>{<Ico name="plus"/>}</IconButton></Tooltip>
+        <Flex align="center" justify="between"><div className="nv-seclabel">PAGES</div>
+          <Tooltip content="New page"><IconButton size="1" variant="ghost" aria-label="New page" onClick={() => onNew(null)}>{<Ico name="plus"/>}</IconButton></Tooltip>
         </Flex>
         {roots.map(p => row(p,0))}
       </ScrollArea>
@@ -299,13 +302,13 @@ function BlockView({ block, pageId, state, onChange, onEnter, onKey, onAction, c
       </DropdownMenu.Root>
       {/* desktop: full handle row in the left gutter, only on hover/focus */}
       <div className="nv-handle-desktop">
-        <Tooltip content="Add block below"><button onClick={() => onAction('add',block.id)}><Ico name="plus" size={14}/></button></Tooltip>
-        <Tooltip content="Move down"><button onClick={() => onAction('drag',block.id)}>{<Ico name="drag"/>}</button></Tooltip>
-        <Tooltip content="Indent (Tab)"><button onClick={() => onAction('indent',block.id)}>⌄</button></Tooltip>
-        <Tooltip content="Outdent (Shift+Tab)"><button onClick={() => onAction('outdent',block.id)}>⌃</button></Tooltip>
-        <Tooltip content="AI · Continue"><button onClick={() => onAction('ai-continue',block.id)}><Ico name="sparkles" size={14}/></button></Tooltip>
-        <Tooltip content="AI · Fix grammar"><button onClick={() => onAction('ai-grammar',block.id)}><Ico name="sparkles" size={14}/></button></Tooltip>
-        <Tooltip content="Delete"><button onClick={() => onAction('delete',block.id)}>{<Ico name="trash"/>}</button></Tooltip>
+        <Tooltip content="Add block below"><button aria-label="Add block below" onClick={() => onAction('add',block.id)}><Ico name="plus" size={14}/></button></Tooltip>
+        <Tooltip content="Move down"><button aria-label="Move block down" onClick={() => onAction('drag',block.id)}>{<Ico name="drag"/>}</button></Tooltip>
+        <Tooltip content="Indent (Tab)"><button aria-label="Indent block" onClick={() => onAction('indent',block.id)}>⌄</button></Tooltip>
+        <Tooltip content="Outdent (Shift+Tab)"><button aria-label="Outdent block" onClick={() => onAction('outdent',block.id)}>⌃</button></Tooltip>
+        <Tooltip content="AI · Continue"><button aria-label="AI continue writing" onClick={() => onAction('ai-continue',block.id)}><Ico name="sparkles" size={14}/></button></Tooltip>
+        <Tooltip content="AI · Fix grammar"><button aria-label="AI fix grammar" onClick={() => onAction('ai-grammar',block.id)}><Ico name="sparkles" size={14}/></button></Tooltip>
+        <Tooltip content="Delete"><button aria-label="Delete block" onClick={() => onAction('delete',block.id)}>{<Ico name="trash"/>}</button></Tooltip>
       </div>
     </div>
     {type==='todo' && <input type="checkbox" checked={!!block.checked} onChange={e => onChange(block.id,{checked:e.target.checked})}/>}
@@ -396,7 +399,7 @@ function Editor({ state, page, onPatchPage, onBlockChange, onBlockKey, onBlockAc
   }
   return <div className="nv-pagewrap">
     <Dialog.Root open={iconDialog} onOpenChange={setIconDialog}>
-      <Dialog.Trigger><button className="nv-pageicon"><Ico name={page.icon||'doc'} size={22}/></button></Dialog.Trigger>
+      <Dialog.Trigger><button className="nv-pageicon" aria-label="Change page icon"><Ico name={page.icon||'doc'} size={22}/></button></Dialog.Trigger>
       <Dialog.Content className="nv-dialog"><Dialog.Title>Change page icon</Dialog.Title>
         <div className="nv-icon-grid">{ICONS.map(i => <button key={i} title={i} onClick={() => { onPatchPage({icon:i}); setIconDialog(false); }}><Ico name={i} size={20}/></button>)}</div>
         <Dialog.Close><Button variant="soft">Close</Button></Dialog.Close>
@@ -497,31 +500,65 @@ function SlashMenu({ pos, onPick }) {
 }
 
 /* ---------- views ---------- */
-function HomeView({ state, onOpen }) {
+function HomeView({ state, onOpen, onNew }) {
   const pages = [...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt);
-  return <div className="nv-pagewrap"><Heading size="7" mb="1">Home</Heading><Text color="gray">All your pages, on this device.</Text>
-    <div className="nv-cards">{pages.map(p => <Card key={p.id} variant="outline" className="nv-card" onClick={()=>onOpen(p.id)}>
+  return <div className="nv-pagewrap"><Flex align="center" justify="between" wrap="wrap" gap="2"><Box>
+      <Heading size="7" mb="1">Home</Heading><Text color="gray">All your pages, on this device — {pages.length} page{pages.length === 1 ? '' : 's'}.</Text></Box>
+      {onNew && <Button variant="soft" onClick={()=>onNew(null)}><Ico name="plus" size={14}/> New page</Button>}</Flex>
+    <div className="nv-cards">{pages.map(p => <Card key={p.id} variant="outline" className="nv-card" role="button" tabIndex={0}
+        onClick={()=>onOpen(p.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(p.id); } }}>
       <div className="nv-cardico"><Ico name={p.icon||'doc'} size={18}/></div><Heading size="4" truncate>{p.title||'Untitled'}</Heading>
       <Text size="1" color="gray">{formatEdited(p.updatedAt)}</Text>
     </Card>)}</div>
   </div>;
 }
-function SearchView({ state, onOpen }) {
-  const [q,setQ] = useState(''); const results = useMemo(()=>Core.search(state,q),[state,q]);
+function hl(text, q) {
+  const src = String(text || ''), needle = String(q || '').trim();
+  if (!needle) return src;
+  const at = src.toLowerCase().indexOf(needle.toLowerCase());
+  if (at < 0) return src;
+  return <>{src.slice(0, at)}<mark className="nv-mark">{src.slice(at, at + needle.length)}</mark>{src.slice(at + needle.length)}</>;
+}
+
+function SearchView({ state, onOpen, onOpenBlock }) {
+  const [q,setQ] = useState(''); const [sel,setSel] = useState(0);
+  const results = useMemo(()=>Core.search(state,q),[state,q]);
   const recent = useMemo(()=>[...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5),[state]);
+  useEffect(()=>{ setSel(0); }, [q]);
+  const rows = useMemo(() => {
+    const out = [];
+    for (const r of results) {
+      if (r.titleHit) out.push({ id: 'title:'+r.page.id, page: r.page, blockId: null, label: r.page.title || 'Untitled' });
+      for (const b of r.blocks) out.push({ id: r.page.id+':'+b.id, page: r.page, blockId: b.id, label: b.text });
+    }
+    return out;
+  }, [results]);
+  const openRow = (row) => { if (!row) return; if (row.blockId) onOpenBlock(row.page.id, row.blockId); else onOpen(row.page.id); };
+  useEffect(() => { const a = document.querySelector('.nv-res.active'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'nearest' }); }, [sel, rows]);
+  const onKey = e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSel(s => Math.min(Math.max(rows.length - 1, 0), s + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSel(s => Math.max(0, s - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); openRow(rows[sel]); }
+  };
   return <div className="nv-pagewrap"><Heading size="7" mb="4">Search</Heading>
-    <TextField.Root size="3" placeholder="Search pages and blocks…" value={q} onChange={e=>setQ(e.target.value)}>
+    <TextField.Root size="3" autoFocus placeholder="Search pages and blocks…" value={q} onChange={e=>setQ(e.target.value)} onKeyDown={onKey}>
       <TextField.Slot>{<Ico name="search"/>}</TextField.Slot></TextField.Root>
     {!q && <Box mt="5"><Heading size="3" color="gray" mb="2">Recent pages</Heading>
       {recent.map(p => <button key={p.id} className="nv-res" onClick={()=>onOpen(p.id)}><span><Ico name={p.icon||'doc'} size={18}/></span> {p.title||'Untitled'}</button>)}
-      <Text size="1" color="gray" as="p" mt="3">Tip: press ⌘K / Ctrl+K from anywhere to search.</Text>
+      <Text size="1" color="gray" as="p" mt="3">Tip: press ⌘K / Ctrl+K from anywhere to search, ↑↓ to move, Enter to open.</Text>
     </Box>}
     {q && !results.length && <Callout.Root color="gray" mt="4"><Callout.Text>No results for “{q}”</Callout.Text></Callout.Root>}
-    {results.map(r => <Box key={r.page.id} mt="5">
-      <Heading size="2" color="gray" mb="2">{r.page.icon} {r.page.title}</Heading>
-      {r.titleHit && <button className="nv-res" onClick={()=>onOpen(r.page.id)}><Ico name="doc" size={14}/> Page title</button>}
-      {r.blocks.map((b,i)=><button key={i} className="nv-res" onClick={()=>onOpen(r.page.id)}><span>≡</span> <Text color="gray" truncate>{b.text}</Text></button>)}
-    </Box>)}
+    {q && results.length > 0 && <Text size="1" color="gray" as="p" mt="3">{rows.length} result{rows.length === 1 ? '' : 's'}</Text>}
+    {q && <Box mt="3">
+      {rows.map((row, i) => <button key={row.id} className={'nv-res' + (i === sel ? ' active' : '')}
+        onMouseEnter={()=>setSel(i)} onClick={()=>openRow(row)}>
+        <span className="nv-resico"><Ico name={row.blockId ? 'doc' : (row.page.icon||'doc')} size={15}/></span>
+        <span className="nv-resbody">
+          <Text size="1" color="gray">{row.page.title || 'Untitled'}{row.blockId ? '' : ' · page title'}</Text>
+          <Text size="2">{hl(row.label, q)}</Text>
+        </span>
+      </button>)}
+    </Box>}
   </div>;
 }
 function SettingsView({ state, onTheme, onImport, onExport, onReset }) {
@@ -709,7 +746,9 @@ function App() {
   const [collapsed,setCollapsed] = useState(false);
   const [mobileOpen,setMobileOpen] = useState(false);
   const [slashPos,setSlashPos] = useState(null);
-  const [toastMsg,setToastMsg] = useState('');
+  const [helpOpen,setHelpOpen] = useState(false);
+  const [toastState,setToastState] = useState(null); // { msg, action?: { label, fn } }
+  const toastTimer = useRef(null);
   const aiRef = useRef(null);
   if (!aiRef.current) aiRef.current = createAiAdapter({});
   const [aiBusy,setAiBusy] = useState(false);
@@ -726,23 +765,45 @@ function App() {
     Core.ensurePage(copy);
     return copy;
   }), []);
+  const [saveState,setSaveState] = useState('saved'); // 'saving' | 'saved' | 'error'
   useEffect(() => {
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(()=>{ try{ localStorage.setItem(KEY,JSON.stringify(state)); }catch{ toast('Storage full'); } },200);
+    setSaveState('saving');
+    saveTimer.current = setTimeout(()=>{ try{ localStorage.setItem(KEY,JSON.stringify(state)); setSaveState('saved'); }catch{ setSaveState('error'); toast('Storage full'); } },200);
     return ()=>clearTimeout(saveTimer.current);
   },[state]);
-  const toast = useCallback(m=>{ setToastMsg(m); setTimeout(()=>setToastMsg(''),2200); },[]);
+  const toast = useCallback((m, action) => {
+    setToastState({ msg: m, action: action || null });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastState(null), action ? 6000 : 2200);
+  }, []);
   const openPage = useCallback(id => { commit(s=>{s.activeId=id;}); setNav('editor'); },[commit]);
   const newPage = useCallback(parentId => {
     const p = Core.newPage('Untitled',parentId);
     commit(s=>{ s.pages.push(p); s.activeId=p.id; });
     setNav('editor'); toast('New page created');
   },[commit,toast]);
-  const delPage = useCallback(id => { commit(s=>{ Core.deletePage(s,id); }); toast('Page deleted'); },[commit,toast]);
+  const delPage = useCallback(id => {
+    const snapshot = state;
+    commit(s=>{ Core.deletePage(s,id); });
+    toast('Page deleted', { label: 'Undo', fn: () => setState(snapshot) });
+  },[state,commit,toast]);
   const favPage = useCallback(id => setState(prev => Core.editPage(prev, id, p => { p.favorite = !p.favorite; })),[]);
   const patchPage = useCallback(patch => editActive(p => { Object.assign(p,patch); p.updatedAt=Date.now(); }),[editActive]);
   const changeBlock = useCallback((id,patch) => editActive(p => { if(Core.updateBlock({pages:[p]},p.id,id,patch)) p.updatedAt=Date.now(); }),[editActive]);
   const focusBlock = useCallback(id => setTimeout(()=>{ const el=document.querySelector(`#root [data-id="${id}"] [contenteditable]`); if(el)el.focus(); },40),[]);
+  const openBlock = useCallback((pageId, blockId) => {
+    commit(s => { s.activeId = pageId; });
+    setNav('editor'); setViewMode('edit');
+    if (!blockId) return;
+    setTimeout(() => {
+      const el = document.querySelector(`#root [data-id="${blockId}"]`);
+      if (!el) return;
+      if (el.scrollIntoView) el.scrollIntoView({ block: 'center' });
+      el.classList.add('nv-flash');
+      setTimeout(() => el.classList.remove('nv-flash'), 1400);
+    }, 90);
+  }, [commit]);
   const insertBlock = useCallback(type => {
     let b;
     if (type === 'table') b = Core.newTable(2, 2);
@@ -788,10 +849,10 @@ function App() {
     if(action.indexOf('ai-')===0){ runAi(action.slice(3), id); return; }
     if(action==='addEnd'){ const b=Core.newBlock('text',''); editActive(p=>{ p.blocks.push(b); }); focusBlock(b.id); }
     else if(action==='add'){ const b=Core.newBlock('text',''); editActive(p=>{ const f=Core.findBlock(p,id); if(f)f.siblings.splice(f.index+1,0,b); else p.blocks.push(b); }); focusBlock(b.id); }
-    else if(action==='delete'){ editActive(p=>{Core.removeBlock({pages:[p]},p.id,id);}); }
+    else if(action==='delete'){ const snapshot = state; editActive(p=>{Core.removeBlock({pages:[p]},p.id,id);}); toast('Block deleted', { label: 'Undo', fn: () => setState(snapshot) }); }
     else if(action==='indent'||action==='outdent'){ editActive(p=>{Core.indentBlock({pages:[p]},p.id,id,action==='indent'?1:-1);}); focusBlock(id); }
     else if(action==='drag'){ editActive(p=>{Core.moveBlock({pages:[p]},p.id,id,1);}); focusBlock(id); }
-  },[page,editActive,focusBlock,runAi]);
+  },[page,state,editActive,focusBlock,runAi,toast]);
   const onBlockKey = useCallback((e,id,el) => {
     if(slashPos && ['ArrowDown','ArrowUp','Enter','Escape'].includes(e.key)) return; // slash handles
     if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); const b=Core.newBlock('text',''); editActive(p=>{ const f=Core.findBlock(p,id); if(f)f.siblings.splice(f.index+1,0,b); else p.blocks.push(b); }); focusBlock(b.id); }
@@ -816,7 +877,8 @@ function App() {
   useEffect(()=>{ const h=e=>{
     if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setNav('search');}
     if((e.metaKey||e.ctrlKey)&&e.shiftKey&&e.key.toLowerCase()==='r'){e.preventDefault();setNav('editor');setViewMode(m=>m==='edit'?'read':'edit');}
-    if(e.key==='Escape'){setSlashPos(null);setMobileOpen(false);}
+    if(e.key==='Escape'){setSlashPos(null);setMobileOpen(false);setHelpOpen(false);}
+    if(e.key==='?' && !e.metaKey && !e.ctrlKey && !(e.target && e.target.closest && e.target.closest('input,textarea,[contenteditable="true"]'))){ e.preventDefault(); setHelpOpen(true); }
   }; document.addEventListener('keydown',h); return ()=>document.removeEventListener('keydown',h); },[]);
 
   const doExport=()=>{ download('nova-workspace.md',Core.toMarkdown(state),'text/markdown;charset=utf-8'); toast('Markdown exported'); };
@@ -879,6 +941,9 @@ function App() {
 
   const theme=state.settings.theme||'light';
   useEffect(()=>{ document.documentElement.classList.toggle('dark-theme',theme==='dark'); },[theme]);
+  useEffect(() => {
+    document.title = nav === 'editor' && page ? (page.title || 'Untitled') + ' — Nova' : 'Nova — Workspace';
+  }, [nav, page && page.title]);
 
   // debug handle for E2E: live state + actions
   useEffect(() => {
@@ -897,12 +962,12 @@ function App() {
         onOpen={openPage} onNew={newPage} onDelete={delPage} onFav={favPage}
         onExportPdf={doExportPdf}
         onCollapse={()=>setCollapsed(c=>!c)} onNav={setNav} onCloseMobile={()=>setMobileOpen(false)} toast={toast}/>
-      <div className="nv-main">
-        <div className="nv-mobilebar"><IconButton variant="ghost" onClick={()=>setMobileOpen(true)}>{<Ico name="menu"/>}</IconButton>
+      <main className="nv-main">
+        <div className="nv-mobilebar"><IconButton variant="ghost" aria-label="Open navigation" onClick={()=>setMobileOpen(true)}>{<Ico name="menu"/>}</IconButton>
           <Text weight="bold" size="2">{{editor:page?.title||'Nova',home:'Home',search:'Search',ai:'AI Studio',inbox:'Quick Capture',settings:'Settings',guide:'Markdown guide'}[nav]||'Nova'}</Text>
-          <IconButton variant="ghost" onClick={()=>newPage(null)}>{<Ico name="plus"/>}</IconButton></div>
+          <IconButton variant="ghost" aria-label="New page" onClick={()=>newPage(null)}>{<Ico name="plus"/>}</IconButton></div>
         <header className="nv-topbar">
-          {collapsed && <Tooltip content="Expand sidebar"><IconButton variant="ghost" size="1" onClick={()=>setCollapsed(false)}>»</IconButton></Tooltip>}
+          {collapsed && <Tooltip content="Expand sidebar"><IconButton variant="ghost" size="1" aria-label="Expand sidebar" onClick={()=>setCollapsed(false)}>»</IconButton></Tooltip>}
           {nav === 'editor' ? <>
             <Flex align="center" gap="1" className="nv-crumbs" wrap="nowrap">
               {page && Core.breadcrumbs(state,page).map((anc,i)=><React.Fragment key={anc.id}>
@@ -912,18 +977,19 @@ function App() {
             </Flex>
             <Flex gap="1" align="center">
               <button className={'nv-modebtn' + (viewMode === 'read' ? ' active' : '')}
-                title="Toggle read / edit (Ctrl+Shift+R)"
+                title="Toggle read / edit (Ctrl+Shift+R)" aria-pressed={viewMode === 'read'}
                 onClick={()=>setViewMode(m => m === 'edit' ? 'read' : 'edit')}>
                 <Ico name={viewMode === 'edit' ? 'doc' : 'code'} size={14}/>
                 {viewMode === 'edit' ? 'Read' : 'Edit'}
               </button>
-              <Text size="1" color="gray">Saved</Text>
-              <Tooltip content="Favorite"><IconButton variant="ghost" size="1" onClick={()=>page&&favPage(page.id)} style={{color:page?.favorite?'var(--amber-9)':undefined}}>{<Ico name="star"/>}</IconButton></Tooltip>
-              <DropdownMenu.Root><DropdownMenu.Trigger><IconButton variant="ghost" size="1">{<Ico name="more"/>}</IconButton></DropdownMenu.Trigger>
+              <Text size="1" color={saveState==='error'?'red':'gray'} aria-live="polite">{saveState==='saving'?'Saving…':saveState==='error'?'Not saved':'Saved'}</Text>
+              <Tooltip content="Favorite"><IconButton variant="ghost" size="1" aria-label={page?.favorite ? 'Remove from favorites' : 'Add to favorites'} aria-pressed={!!page?.favorite} onClick={()=>page&&favPage(page.id)} style={{color:page?.favorite?'var(--amber-9)':undefined}}>{<Ico name="star"/>}</IconButton></Tooltip>
+              <DropdownMenu.Root><DropdownMenu.Trigger><IconButton variant="ghost" size="1" aria-label="Page actions">{<Ico name="more"/>}</IconButton></DropdownMenu.Trigger>
                 <DropdownMenu.Content>
                   <DropdownMenu.Item onSelect={doExport}><Ico name="download" size={14}/> Export Markdown</DropdownMenu.Item>
                   <DropdownMenu.Item onSelect={doExportPdf}><Ico name="pdf" size={14}/> Export PDF</DropdownMenu.Item>
                   <DropdownMenu.Item onSelect={()=>setNav('settings')}>{<Ico name="settings"/>} Settings</DropdownMenu.Item>
+                  <DropdownMenu.Item onSelect={()=>setHelpOpen(true)}><Ico name="code" size={14}/> Keyboard shortcuts <Kbd size="1">?</Kbd></DropdownMenu.Item>
                   <DropdownMenu.Separator/>
                   <DropdownMenu.Item color="red" onSelect={()=>page&&delPage(page.id)}>{<Ico name="trash"/>} Delete page</DropdownMenu.Item>
                 </DropdownMenu.Content>
@@ -938,14 +1004,14 @@ function App() {
             ? <ReaderView key={page.id} page={page} state={state} onEdit={()=>setViewMode('edit')}/>
             : <Editor state={state} page={page} onPatchPage={patchPage} onBlockChange={changeBlock}
                 onBlockKey={onBlockKey} onBlockAction={blockAction} onInsertBlock={insertBlock} slashPos={slashPos} onSlashPick={onSlashPick} toast={toast}/>)}
-          {nav==='home' && <HomeView state={state} onOpen={openPage}/>}
-          {nav==='search' && <SearchView state={state} onOpen={openPage}/>}
+          {nav==='home' && <HomeView state={state} onOpen={openPage} onNew={newPage}/>}
+          {nav==='search' && <SearchView state={state} onOpen={openPage} onOpenBlock={openBlock}/>}
           {nav==='ai' && <AiStudioView adapter={aiRef.current} onRun={runAi} onDictate={dictateAi} busy={aiBusy} capabilities={aiRef.current.capabilities}/>}
           {nav==='inbox' && <QuickCaptureView onCapture={capture} recent={[...state.pages].sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,5)} onOpen={openPage}/>}
           {nav==='settings' && <SettingsView state={state} onTheme={t=>{ commit(s=>{s.settings.theme=t;}); }} onImport={()=>fileRef.current?.click()} onExport={doExport} onReset={doReset}/>}
           {nav==='guide' && <MarkdownGuideView/>}
         </ScrollArea>
-      </div>
+      </main>
     </div>
     <input ref={fileRef} type="file" accept=".md,.txt" hidden onChange={onImport}/>
     {aiPreview && <Dialog.Root open onOpenChange={o => { if (!o) setAiPreview(null); }}>
@@ -975,7 +1041,21 @@ function App() {
         </Flex>
       </Dialog.Content>
     </Dialog.Root>}
-    {toastMsg && <div className="nv-toast">{toastMsg}</div>}
+    <Dialog.Root open={helpOpen} onOpenChange={setHelpOpen}>
+      <Dialog.Content className="nv-dialog nv-helpdialog">
+        <Dialog.Title>Keyboard shortcuts</Dialog.Title>
+        <table className="nv-helptable"><tbody>
+          {[[['Ctrl','K'],'Open search'], [['Ctrl','Shift','R'],'Toggle read / edit'], [['Enter'],'New block below (in a block)'], [['Tab'],'Indent block'], [['Shift','Tab'],'Outdent block'], [['/'],'Open block menu (in a block)'], [['?'],'This list'], [['Esc'],'Close menu / dialog']].map(([keys, label]) => (
+            <tr key={label}><td>{keys.map(k => <Kbd key={k} size="1">{k}</Kbd>)}</td><td>{label}</td></tr>
+          ))}
+        </tbody></table>
+        <Flex mt="4" justify="end"><Dialog.Close><Button variant="soft">Close</Button></Dialog.Close></Flex>
+      </Dialog.Content>
+    </Dialog.Root>
+    {toastState && <div className="nv-toast" role="status" aria-live="polite">
+      <span>{toastState.msg}</span>
+      {toastState.action && <button className="nv-toast-action" onClick={() => { const a = toastState.action; setToastState(null); a.fn(); }}>{toastState.action.label}</button>}
+    </div>}
   </Theme>;
 }
 

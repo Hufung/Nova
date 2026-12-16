@@ -263,3 +263,24 @@ html,body,#root { height:100%; margin:0; }
   .nv-title { font-size:32px; }
   .nv-children { margin-left:12px;padding-left:6px; }
 }
+
+/* ---------- UX polish: search, undo toast, focus rings, shortcuts ---------- */
+.nv-mark { background:var(--yellow-a4); color:inherit; border-radius:3px; padding:0 2px; }
+.nv-res { align-items:flex-start; gap:8px; }
+.nv-res.active { background:var(--accent-a3); }
+.nv-resico { flex:0 0 16px; display:inline-flex; color:var(--gray-9); margin-top:2px; }
+.nv-resbody { display:flex; flex-direction:column; min-width:0; flex:1; text-align:left; }
+.nv-flash { animation:nv-flash 1.4s ease; }
+@keyframes nv-flash { 0%,60% { background:var(--accent-a4); } 100% { background:transparent; } }
+.nv-toast { display:flex; align-items:center; gap:12px; }
+.nv-toast-action { border:0; background:var(--accent-a3); color:var(--accent-11); font:inherit; font-size:13px;
+  font-weight:600; padding:3px 9px; border-radius:6px; cursor:pointer; }
+.nv-toast-action:hover { background:var(--accent-a4); }
+.nv-root :where(button, a, input, textarea, [tabindex]):focus-visible { outline:2px solid var(--accent-9); outline-offset:2px; }
+.nv-skip { position:absolute; left:-9999px; top:0; z-index:300; background:var(--accent-9); color:white; padding:8px 14px; border-radius:0 0 8px 0; }
+.nv-skip:focus { left:0; }
+.nv-helpdialog { max-width:460px; }
+.nv-helptable { width:100%; border-collapse:collapse; font-size:13px; }
+.nv-helptable td { padding:6px 4px; border-bottom:1px solid var(--gray-a3); }
+.nv-helptable td:first-child { white-space:nowrap; width:44%; }
+.nv-helptable td:first-child kbd { margin-right:4px; }
