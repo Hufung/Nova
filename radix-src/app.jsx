@@ -579,49 +579,98 @@ function QuickCaptureView({ onCapture, recent, onOpen }) {
 }
 
 /* ---------- AI Studio ---------- */
+function vramLabel(mb) { return mb >= 1024 ? (mb / 1024).toFixed(1) + ' GB' : mb + ' MB'; }
+
+/* Model load / download progress shared by AI Studio and the result dialog. */
+function AiProgress({ adapter }) {
+  const [status, setStatus] = useState(adapter.status);
+  useEffect(() => adapter.subscribe(s => setStatus(s)), [adapter]);
+  if (status.phase !== 'loading') return null;
+  const pct = Math.round((status.progress || 0) * 100);
+  return <Box className="nv-aiprog">
+    <Flex justify="between" align="center" mb="1">
+      <Text size="1" weight="bold">Loading model…</Text>
+      <Text size="1" color="gray">{pct}%</Text>
+    </Flex>
+    <div className="nv-progress" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100">
+      <div className="nv-progress-fill" style={{ width: pct + '%' }}/>
+    </div>
+    <Text size="1" color="gray" className="nv-progresstext">{status.text || 'Downloading weights (first run only)…'}</Text>
+  </Box>;
+}
+
 function AiStudioView({ adapter, onRun, onDictate, busy, capabilities }) {
   const [text, setText] = useState('');
   const [model, setModel] = useState(adapter.model);
+  const [status, setStatus] = useState(adapter.status);
+  useEffect(() => adapter.subscribe(s => setStatus(s)), [adapter]);
+  const active = adapter.models.find(m => m.id === model) || adapter.models[0];
+  const phase = status.phase;
   const taskBtn = (task, label, ico) => (
     <button className="nv-aibar-btn" disabled={busy || !text.trim()} onClick={() => onRun(task, null, text)}>
       <Ico name={ico} size={14}/> {label}
     </button>
   );
+  const pick = m => {
+    if (m.id === model) return;
+    setModel(m.id);
+    adapter.setModel(m.id);
+  };
   return <div className="nv-pagewrap">
     <Heading size="7" mb="1">AI Studio</Heading>
-    <Text color="gray">Local on-device writing help. Qwen3-4B runs on your GPU through WebLLM; Whisper handles dictation. Nothing is sent to a server — model weights download once, then run locally.</Text>
-    <Flex align="center" gap="2" mb="3" wrap="wrap" mt="5">
-      <Text size="1" color="gray" weight="bold">Model</Text>
-      {adapter.models.map(m => <button key={m.id}
-        className={'nv-modelchip' + (model === m.id ? ' active' : '')}
-        title={m.id + ' · ~' + m.vram + ' MB VRAM'}
-        onClick={() => { adapter.setModel(m.id).then(() => setModel(adapter.model)); }} >
-        {m.label}
-      </button>)}
-    </Flex>
-    <Callout.Root color={capabilities.hasWebGPU ? 'green' : 'amber'} mb="4">
-      <Callout.Icon><Ico name="brain" size={16}/></Callout.Icon>
-      <Callout.Text>
-        <Strong>{capabilities.hasWebGPU ? 'GPU ready' : 'Offline mode'}</Strong> — {
-          capabilities.hasWebGPU
-            ? 'WebGPU detected. Qwen3-4B (q4f16) loads on your first AI action.'
-            : 'WebGPU is unavailable here; AI actions use instant local rules (grammar, summary, continue).'
-        } {capabilities.hasAudio ? 'Microphone detected — dictation is available.' : 'No microphone detected — dictation is unavailable.'}
-      </Callout.Text>
-    </Callout.Root>
-    <Text size="2" weight="bold" mb="2" as="p">Text to work with</Text>
+    <Text color="gray">Local writing help that runs on your own GPU. Qwen3 models download once and stay cached; Whisper handles dictation. Nothing is sent to a server.</Text>
+
+    <Box className="nv-aicard" mt="5">
+      <Flex align="center" justify="between" gap="2" mb="2" wrap="wrap">
+        <Text size="1" weight="bold" color="gray">MODEL</Text>
+        {capabilities.hasWebGPU && phase === 'idle' && <button className="nv-aibtn-link" onClick={() => adapter.warmup()}>Load now</button>}
+      </Flex>
+      <div className="nv-modelgrid">
+        {adapter.models.map(m => <button key={m.id}
+          className={'nv-modelchip' + (model === m.id ? ' active' : '')}
+          title={m.id + ' — ' + m.hint}
+          disabled={phase === 'loading' && model === m.id}
+          onClick={() => pick(m)}>
+          <span className="nv-modellabel">{m.label}</span>
+          <span className="nv-modelname">{m.name}</span>
+          <span className="nv-modelvram">{vramLabel(m.vram)} VRAM</span>
+        </button>)}
+      </div>
+
+      {!capabilities.hasWebGPU ? (
+        <Callout.Root color="amber" mt="3"><Callout.Icon><Ico name="brain" size={16}/></Callout.Icon><Callout.Text>
+          <Strong>Offline rules only</Strong> — this browser has no WebGPU, so AI actions use the built-in instant rules (grammar, summary, continue) instead of a model.
+        </Callout.Text></Callout.Root>
+      ) : phase === 'loading' ? (
+        <AiProgress adapter={adapter}/>
+      ) : phase === 'ready' ? (
+        <Callout.Root color="green" mt="3"><Callout.Text>
+          <Strong>{active.name} is ready</Strong> — running locally on your GPU. {capabilities.hasAudio ? 'Microphone detected: dictation is available.' : 'No microphone detected: dictation is unavailable.'}
+        </Callout.Text></Callout.Root>
+      ) : phase === 'error' ? (
+        <Callout.Root color="red" mt="3"><Callout.Text>
+          <Strong>Could not load {active.name}</Strong> — {status.error || 'model failed'}. AI actions fall back to offline rules. <button className="nv-aibtn-link" onClick={() => { adapter.setModel(model); adapter.warmup(); }}>Try again</button>
+        </Callout.Text></Callout.Root>
+      ) : (
+        <Callout.Root color="green" mt="3"><Callout.Text>
+          <Strong>GPU ready</Strong> — {active.name} ({vramLabel(active.vram)} VRAM) loads on your first action, or <button className="nv-aibtn-link" onClick={() => adapter.warmup()}>load it now</button>. {capabilities.hasAudio ? 'Microphone detected: dictation is available.' : 'No microphone detected.'}
+        </Callout.Text></Callout.Root>
+      )}
+    </Box>
+
+    <Text size="2" weight="bold" mb="2" mt="4" as="p">Text to work with</Text>
     <TextArea value={text} onChange={e => setText(e.target.value)} rows={7} placeholder="Paste or type text, then choose an action…" />
     <div className="nv-aibar">
       {taskBtn('continue', 'Continue', 'arrowRight')}
       {taskBtn('summarise', 'Summarise', 'doc')}
       {taskBtn('rewrite', 'Rewrite', 'palette')}
       {taskBtn('grammar', 'Fix grammar', 'checkbox')}
-      <button className="nv-aibar-btn" disabled={busy || !capabilities.hasAudio} onClick={() => onDictate(setText)} title="Dictate with Whisper">
+      <button className="nv-aibar-btn" disabled={busy || !capabilities.hasAudio} onClick={() => onDictate(setText)} title="Dictate with Whisper (stops on silence)">
         <Ico name="music" size={14}/> {busy ? 'Working…' : 'Dictate'}
       </button>
     </div>
     <Text size="1" color="gray" className="nv-aistatus">
-      {adapter.model} · {capabilities.hasWebGPU ? 'WebLLM + Whisper-tiny' : 'rule-based offline fallback'}
+      {active.name} · {!capabilities.hasWebGPU ? 'offline rules (no WebGPU)' : phase === 'ready' ? 'loaded on GPU' : phase === 'loading' ? 'loading…' : phase === 'error' ? 'failed to load' : 'loads on first action'}
     </Text>
   </div>;
 }
@@ -662,7 +711,7 @@ function App() {
   const [slashPos,setSlashPos] = useState(null);
   const [toastMsg,setToastMsg] = useState('');
   const aiRef = useRef(null);
-  if (!aiRef.current) aiRef.current = createAiAdapter({ onProgress: t => toast('AI: ' + t) });
+  if (!aiRef.current) aiRef.current = createAiAdapter({});
   const [aiBusy,setAiBusy] = useState(false);
   const [aiPreview,setAiPreview] = useState(null); // { task, blockId, text, original, engine }
   const saveTimer = useRef(null), slashRef = useRef(null), fileRef = useRef(null);
@@ -715,10 +764,17 @@ function App() {
     try {
       const ctx = pg ? AI.extractContext(pg, blockId, 1200) : '';
       const r = await aiRef.current.run(task, source, ctx);
-      setAiPreview({ task, blockId, text: r.text, original: source, engine: r.engine });
+      setAiPreview({ task, blockId, text: r.text, original: source, engine: r.engine, error: r.error || null, model: r.model || null });
     } catch (e) { toast('AI failed: ' + e.message); setAiPreview(null); }
     finally { setAiBusy(false); }
   }, [state, aiBusy, toast]);
+  const aiInsertBlock = useCallback(() => {
+    if (!aiPreview || !aiPreview.text || !aiPreview.text.trim()) return;
+    const b = Core.newBlock('text', aiPreview.text);
+    editActive(p => { p.blocks.push(b); p.updatedAt = Date.now(); });
+    setAiPreview(null);
+    toast('Inserted as a new block');
+  }, [aiPreview, editActive, toast]);
   const dictateAi = useCallback(async (setTarget) => {
     try {
       toast('Listening… tap the mic again to stop');
@@ -894,18 +950,26 @@ function App() {
     <input ref={fileRef} type="file" accept=".md,.txt" hidden onChange={onImport}/>
     {aiPreview && <Dialog.Root open onOpenChange={o => { if (!o) setAiPreview(null); }}>
       <Dialog.Content className="nv-dialog nv-aidialog">
-        <Dialog.Title>{({continue:'Continue writing',summarise:'Summarise',rewrite:'Rewrite',grammar:'Fix grammar'})[aiPreview.task] || 'AI assist'} · {aiPreview.engine || 'working'}</Dialog.Title>
+        <Dialog.Title>{({continue:'Continue writing',summarise:'Summarise',rewrite:'Rewrite',grammar:'Fix grammar'})[aiPreview.task] || 'AI assist'}{aiPreview.engine ? ' · ' + (aiPreview.engine === 'webllm' ? (aiPreview.model || 'Qwen3') + ' · GPU' : 'offline rules') : ''}</Dialog.Title>
         <Text size="1" color="gray" mb="2" as="p">{aiBusy ? 'Generating locally…' : 'Review the result before applying it to your page.'}</Text>
+        {aiBusy && <AiProgress adapter={aiRef.current}/>}
+        {!aiBusy && aiPreview.error && <Callout.Root color="amber" mb="2"><Callout.Text>
+          <Strong>GPU generation failed</Strong> — used offline rules instead. ({aiPreview.error})
+        </Callout.Text></Callout.Root>}
         <TextArea className="nv-aiout" value={aiPreview.text} readOnly rows={8}/>
         <Flex gap="2" mt="3" wrap="wrap">
-          <Button disabled={aiBusy} onClick={() => {
-            if (aiPreview.blockId) { changeBlock(aiPreview.blockId, {
-              text: aiPreview.task === 'continue' ? aiPreview.original + ' ' + aiPreview.text : aiPreview.text,
-              meta: { inline: null } }); toast('Applied to block'); }
-            else { navigator.clipboard && navigator.clipboard.writeText(aiPreview.text); toast('Copied to clipboard'); }
-            setAiPreview(null);
-          }}>{aiPreview.blockId ? (aiPreview.task === 'continue' ? 'Insert into block' : 'Replace block') : 'Copy to clipboard'}</Button>
-          <Button variant="soft" disabled={aiBusy} onClick={() => { navigator.clipboard && navigator.clipboard.writeText(aiPreview.text); toast('Copied'); }}>Copy</Button>
+          {aiPreview.blockId ? (
+            <Button disabled={aiBusy} onClick={() => {
+              changeBlock(aiPreview.blockId, {
+                text: aiPreview.task === 'continue' ? aiPreview.original + ' ' + aiPreview.text : aiPreview.text,
+                meta: { inline: null } });
+              toast('Applied to block');
+              setAiPreview(null);
+            }}>{aiPreview.task === 'continue' ? 'Insert into block' : 'Replace block'}</Button>
+          ) : (
+            <Button disabled={aiBusy} onClick={aiInsertBlock}>Insert as new block</Button>
+          )}
+          <Button variant="soft" disabled={aiBusy} onClick={() => { if (navigator.clipboard) navigator.clipboard.writeText(aiPreview.text); toast('Copied'); }}>Copy</Button>
           <Button variant="soft" disabled={aiBusy} onClick={() => runAi(aiPreview.task, aiPreview.blockId, aiPreview.original)}>Retry</Button>
           <Button variant="soft" color="gray" onClick={() => setAiPreview(null)}>Close</Button>
         </Flex>

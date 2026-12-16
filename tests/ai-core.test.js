@@ -55,5 +55,48 @@ await t('AI adapter falls back when WebGPU is absent', async () => {
   assert.strictEqual(r.text, 'I receive the address');
   assert.strictEqual(r.engine, 'offline');
 });
+await t('model catalog offers Qwen3 tiers with Qwen3 4B as default', () => {
+  const { MODELS, DEFAULT_MODEL } = require('../radix-src/ai-engine.js');
+  assert.strictEqual(DEFAULT_MODEL, 'Qwen3-4B-q4f16_1-MLC');
+  assert.deepStrictEqual(MODELS.map(m => m.label), ['Lite', 'Fast', 'Balanced', 'Best']);
+  assert.ok(MODELS.every(m => m.vram > 0 && /^Qwen3-/.test(m.id)));
+});
+await t('adapter reports load progress, ready state and model name', async () => {
+  const { createAiAdapter } = require('../radix-src/ai-engine.js');
+  let fake = null;
+  globalThis.Worker = class FakeWorker {
+    constructor(url) { this.url = url; fake = this; this.onmessage = null; }
+    postMessage(m) {
+      if (m.type === 'init') {
+        this.onmessage({ data: { type: 'progress', text: 'Fetching param cache[10/40]: shards' } });
+        this.onmessage({ data: { type: 'progress', text: 'Fetching param cache[20/40]: shards' } });
+        this.onmessage({ data: { type: 'ready', model: m.model } });
+      } else if (m.type === 'generate') {
+        this.onmessage({ data: { id: m.id, result: 'Gravity pulls things down.' } });
+      }
+    }
+    terminate() {}
+  };
+  try {
+    const adapter = createAiAdapter({ hasWebGPU: true, hasAudio: false });
+    const seen = [];
+    const off = adapter.subscribe(s => seen.push(s.phase + ':' + Math.round(s.progress * 100)));
+    assert.strictEqual(adapter.status.phase, 'idle');
+    assert.strictEqual(await adapter.warmup(), true);
+    assert.strictEqual(adapter.status.phase, 'ready');
+    assert.ok(seen.includes('loading:50'), 'progress fraction parsed: ' + seen.join(','));
+    assert.ok(seen.includes('ready:100'));
+    assert.ok(fake && fake.postMessage, 'worker created');
+    const r = await adapter.run('continue', 'Gravity is', '');
+    assert.strictEqual(r.text, 'Gravity pulls things down.');
+    assert.strictEqual(r.engine, 'webllm');
+    assert.strictEqual(r.model, 'Qwen3 4B');
+    const chosen = await adapter.setModel('Qwen3-8B-q4f16_1-MLC');
+    assert.strictEqual(chosen.label, 'Best');
+    assert.strictEqual(adapter.status.phase, 'idle');
+    assert.strictEqual(adapter.status.model, 'Qwen3-8B-q4f16_1-MLC');
+    off();
+  } finally { delete globalThis.Worker; }
+});
 console.log('TOTAL ' + pass + ' pass / 0 fail');
 })().catch(e => { console.error(e); process.exitCode = 1; });

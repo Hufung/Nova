@@ -16,6 +16,22 @@ A local-first block workspace — Notion-style editor, in three flavours: **Web*
 | Windows x64 | `Nova-Windows-v3.0.0-x64.zip` (release asset) | Unzip → run `Nova.exe`. Portable, no installer. |
 | Android | `Nova-v3.0.0.apk` (release asset) | Signed, minSdk 24, 77 MB (bundles Vosk model). Sideload with `pm install`. |
 
+## v3.1 — model UX
+
+- **Qwen3 model ladder** instead of one tier: **Lite 0.6B** (1.4 GB VRAM), **Fast 1.7B** (2.0 GB),
+  **Balanced 4B** (3.4 GB, default), **Best 8B** (5.6 GB). Each chip shows its VRAM need; the
+  choice persists in localStorage.
+- **Real model-load progress**: WebLLM init progress is parsed into a 0–100% bar (AI Studio and
+  the result dialog) instead of a toast per progress line. `Load now` warms the model up front;
+  failures show a `Try again` action and fall back to offline rules.
+- **AI Studio results** can be inserted straight into the page as a new block (previously AI
+  Studio results were copy-only), and the dialog labels the engine (`Qwen3 4B · GPU` vs
+  `offline rules`), plus an amber note when GPU generation failed and rules were used.
+- **Dictation now finishes on its own**: the worker stops after ~1.5 s of silence (or 20 s max),
+  transcribes and returns — the previous code waited for a `stop` message nothing ever sent.
+- Generation timeout is cleared on settle; ai-core tests cover the model ladder and the
+  loading → ready → run → switch-model state machine (11 tests).
+
 ## v3.0 — Rust/WASM core + Qwen3-4B
 
 - **The model core is now Rust** (`rust-core/`, ~1,400 lines) compiled to `wasm32-unknown-unknown`

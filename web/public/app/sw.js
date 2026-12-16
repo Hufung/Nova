@@ -1,4 +1,4 @@
-CACHE = 'nova-v6-rust'
+CACHE = 'nova-v7-ai-ux'
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll([
     './', './index.html', './radix-theme.css', './radix-app.js', './pdf-vendor.js', './ai-core.js', './ai-worker.js', './core.js', './core-wasm.js', './nova_core.wasm',
